@@ -25,7 +25,6 @@ jobs:
     env:
       EXPO_PUBLIC_SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
       EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
-      GOOGLE_MAPS_API_KEY: ${{ secrets.GOOGLE_MAPS_API_KEY }}
     steps:
       - uses: actions/checkout@v4
 
@@ -37,9 +36,6 @@ jobs:
             echo "completo=false" >> "$GITHUB_OUTPUT"
           else
             echo "completo=true" >> "$GITHUB_OUTPUT"
-          fi
-          if [ -z "$GOOGLE_MAPS_API_KEY" ]; then
-            echo "::warning::Falta o segredo GOOGLE_MAPS_API_KEY: o mapa vai aparecer em branco."
           fi
 
       - uses: actions/setup-node@v4

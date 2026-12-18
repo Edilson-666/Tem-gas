@@ -27,9 +27,8 @@ supabase/
    Para testar sem gastar SMS, adiciona **números de teste** (ex.: `244923000000` com o código `123456`).
 4. Em **Project Settings › API**, copia o *Project URL* e a *anon key*.
 
-### 2. Chave do Google Maps (para o mapa no Android)
-1. Na Google Cloud Console, cria uma chave com **Maps SDK for Android** activo.
-2. Guarda a chave na variável `GOOGLE_MAPS_API_KEY` (no computador: `export GOOGLE_MAPS_API_KEY=...`; no GitHub: segredo com o mesmo nome).
+### 2. Mapa
+O mapa é do OpenStreetMap, servido pelo OpenFreeMap (biblioteca MapLibre): é grátis e não precisa de chave nem de cartão.
 
 ### 3. Correr a app
 ```bash
@@ -38,13 +37,13 @@ cp .env.example .env      # e preenche com os dados do Supabase
 npm install
 npx expo run:android      # instala no telemóvel ligado por USB ou no emulador
 ```
-> O mapa usa código nativo, por isso é preciso uma *development build* (`npx expo run:android` ou EAS Build); a app Expo Go não basta.
+> O mapa usa código nativo (MapLibre), por isso é preciso uma *development build* (`npx expo run:android` ou EAS Build); a app Expo Go não basta.
 
 Para gerar o ficheiro de instalação (APK/AAB) para a Play Store: `npx eas build -p android`.
 
 ### Sem computador: APK construído pelo GitHub
-1. No GitHub do projecto: **Settings › Secrets and variables › Actions › New repository secret**. Cria estes três:
-   `SUPABASE_URL`, `SUPABASE_ANON_KEY` e `GOOGLE_MAPS_API_KEY`.
+1. No GitHub do projecto: **Settings › Secrets and variables › Actions › New repository secret**. Cria estes dois:
+   `SUPABASE_URL` (sem `/rest/v1` no fim) e `SUPABASE_ANON_KEY`.
 2. **Actions › Gerar APK Android › Run workflow**. Demora cerca de 15 a 20 minutos.
 3. Em **Releases › APK de teste**, descarrega `tem-gas.apk` no telemóvel e instala.
    (O Android pede para permitir "instalar apps desconhecidas" do navegador.)

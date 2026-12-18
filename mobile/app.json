@@ -36,7 +36,8 @@
           "photosPermission": "Para escolheres a foto da frente da tua loja.",
           "cameraPermission": "Para tirares a foto da frente da tua loja."
         }
-      ]
+      ],
+      "@maplibre/maplibre-react-native"
     ]
   }
 }

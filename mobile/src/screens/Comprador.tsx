@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import MapView, { Marker, Polyline } from 'react-native-maps';
 import { Image } from 'expo-image';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { supabase } from '../lib/supabase';
@@ -12,6 +11,7 @@ import { calcularRota, type Rota } from '../lib/rota';
 import { distanciaMetros, formatarDistancia, formatarDuracao, formatarPreco, haQuantoTempo } from '../lib/formatar';
 import { temGas, type Coordenada, type Loja, type Mota, type Tamanho } from '../lib/tipos';
 import { Pino } from '../components/Pino';
+import { Mapa, type MapaRef } from '../components/Mapa';
 import { Aviso, Botao, Etiqueta, cores } from '../components/ui';
 
 type Filtro = 'todos' | 'gas' | 'motas';
@@ -26,7 +26,7 @@ export default function Comprador() {
   const lojas = useLojas();
   const motas = useMotasDisponiveis();
   const pedidos = usePedidos('comprador_id', meuId);
-  const mapa = useRef<MapView>(null);
+  const mapa = useRef<MapaRef>(null);
 
   const [filtro, setFiltro] = useState<Filtro>('todos');
   const [seleccionado, setSeleccionado] = useState<string | null>(null);
@@ -92,10 +92,7 @@ export default function Comprador() {
     calcularRota(de, para, modo).then((r) => {
       if (cancelado) return;
       setRota(r);
-      mapa.current?.fitToCoordinates(r.pontos, {
-        edgePadding: { top: 60, right: 60, bottom: 60, left: 60 },
-        animated: true,
-      });
+      mapa.current?.enquadrar(r.pontos);
     });
     return () => {
       cancelado = true;
@@ -129,7 +126,6 @@ export default function Comprador() {
     setAvisos((a) => new Set(a).add(lojaId));
   }
 
-  const regiaoInicial = { ...(posicao ?? LUANDA), latitudeDelta: 0.02, longitudeDelta: 0.02 };
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: '#FFFFFF' }} edges={['top']}>
@@ -172,20 +168,17 @@ export default function Comprador() {
 
       {/* Mapa */}
       <View style={{ flex: 1 }}>
-        <MapView ref={mapa} style={StyleSheet.absoluteFill} initialRegion={regiaoInicial} showsUserLocation>
-          {rota && <Polyline coordinates={rota.pontos} strokeColor={cores.azul} strokeWidth={5} />}
-          {visiveis.map((i) => (
-            <Marker
-              key={i.id}
-              coordinate={i.pos}
-              onPress={() => setSeleccionado(i.id)}
-              tracksViewChanges={false}
-              accessibilityLabel={`${i.nome}, ${temGas(i.dados) ? 'tem gás' : 'acabou'}`}
-            >
-              <Pino tipo={i.tipo} temGas={temGas(i.dados)} seleccionado={i.id === seleccionado} />
-            </Marker>
-          ))}
-        </MapView>
+        <Mapa
+          ref={mapa}
+          centro={posicao ?? LUANDA}
+          rota={rota?.pontos}
+          marcadores={visiveis.map((i) => ({
+            id: i.id,
+            pos: i.pos,
+            onPress: () => setSeleccionado(i.id),
+            conteudo: <Pino tipo={i.tipo} temGas={temGas(i.dados)} seleccionado={i.id === seleccionado} />,
+          }))}
+        />
       </View>
 
       {/* Painel de baixo */}

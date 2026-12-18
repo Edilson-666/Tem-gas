@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import MapView, { Marker, Polyline } from 'react-native-maps';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { supabase } from '../lib/supabase';
 import { useSessao } from '../lib/sessao';
@@ -12,6 +11,7 @@ import { distanciaMetros, formatarDistancia, formatarDuracao } from '../lib/form
 import type { Mota, Pedido } from '../lib/tipos';
 import { Aviso, Botao, Contador, cores } from '../components/ui';
 import { CampoPreco } from '../components/CampoPreco';
+import { Mapa, type MapaRef } from '../components/Mapa';
 
 export default function Motoqueiro() {
   const { sessao, perfil, sair } = useSessao();
@@ -21,7 +21,7 @@ export default function Motoqueiro() {
   // Só pedimos a localização com frequência quando está disponível (poupa bateria)
   const { posicao, erro: erroLocalizacao } = useLocalizacao(disponivel ? 10000 : 60000);
   const pedidos = usePedidos('mota_id', meuId);
-  const mapa = useRef<MapView>(null);
+  const mapa = useRef<MapaRef>(null);
   const [rota, setRota] = useState<Rota | null>(null);
 
   const pendente = pedidos.find((p) => p.estado === 'pendente');
@@ -81,7 +81,7 @@ export default function Motoqueiro() {
     calcularRota(posicao, { latitude: aceite.lat, longitude: aceite.lng }, 'mota').then((r) => {
       if (cancelado) return;
       setRota(r);
-      mapa.current?.fitToCoordinates(r.pontos, { edgePadding: { top: 60, right: 60, bottom: 60, left: 60 }, animated: true });
+      mapa.current?.enquadrar(r.pontos);
     });
     return () => {
       cancelado = true;
@@ -130,15 +130,16 @@ export default function Motoqueiro() {
 
       {/* Mapa */}
       <View style={{ height: 280 }}>
-        <MapView
+        <Mapa
           ref={mapa}
-          style={StyleSheet.absoluteFill}
-          initialRegion={{ ...(posicao ?? LUANDA), latitudeDelta: 0.02, longitudeDelta: 0.02 }}
-          showsUserLocation
-        >
-          {rota && <Polyline coordinates={rota.pontos} strokeColor={cores.azul} strokeWidth={5} />}
-          {posCliente && <Marker coordinate={posCliente} title={cliente?.nome ?? 'Cliente'} pinColor={cores.azul} />}
-        </MapView>
+          centro={posicao ?? LUANDA}
+          rota={rota?.pontos}
+          marcadores={
+            posCliente
+              ? [{ id: 'cliente', pos: posCliente, conteudo: <View style={s.cliente} accessibilityLabel={cliente?.nome ?? 'Cliente'} /> }]
+              : []
+          }
+        />
       </View>
 
       {/* Painel */}
@@ -225,5 +226,6 @@ const s = StyleSheet.create({
   titulo: { fontSize: 20, fontWeight: '700', color: cores.tinta },
   cinza: { fontSize: 14, lineHeight: 20, color: cores.cinza },
   cartao: { backgroundColor: '#FFFFFF', borderRadius: 16, padding: 16, gap: 10, borderWidth: 1, borderColor: cores.linha },
+  cliente: { width: 22, height: 22, borderRadius: 11, backgroundColor: cores.azul, borderWidth: 4, borderColor: '#FFFFFF' },
   etiquetaNovo: { fontSize: 12, fontWeight: '700', letterSpacing: 1, color: cores.laranja },
 });
