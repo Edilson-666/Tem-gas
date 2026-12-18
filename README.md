@@ -26,6 +26,11 @@ supabase/
 3. Em **Authentication › Sign In / Providers › Phone**, activa o login por telefone e liga um fornecedor de SMS (Twilio, MessageBird, Vonage…).
    Para testar sem gastar SMS, adiciona **números de teste** (ex.: `244923000000` com o código `123456`).
 4. Em **Project Settings › API**, copia o *Project URL* e a *anon key*.
+5. **Entrar com Google** (opcional, mas recomendado):
+   - Na Google Cloud Console (não precisa de cartão): **APIs e serviços › Ecrã de consentimento OAuth** e depois **Credenciais › Criar credenciais › ID do cliente OAuth › Aplicação Web**.
+     Em *URIs de redireccionamento autorizados* põe `https://<o-teu-projecto>.supabase.co/auth/v1/callback`.
+   - No Supabase: **Authentication › Sign In / Providers › Google**: activa e cola o *Client ID* e o *Client Secret*.
+   - No Supabase: **Authentication › URL Configuration › Redirect URLs**: adiciona `temgas://**`.
 
 ### 2. Mapa
 O mapa é do OpenStreetMap, servido pelo OpenFreeMap (biblioteca MapLibre): é grátis e não precisa de chave nem de cartão.

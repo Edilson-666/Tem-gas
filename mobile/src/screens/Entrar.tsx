@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { supabase } from '../lib/supabase';
+import { entrarComGoogle } from '../lib/google';
 import { Aviso, Botao, Campo, cores } from '../components/ui';
 
 /** Entrada com o número de telefone (código por SMS). */
@@ -12,13 +13,26 @@ export default function Entrar() {
   const [aCarregar, setACarregar] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
 
-  // Aceita "923 456 789" ou "+244923456789" e devolve "+244923456789"
+  // "923 456 789" -> +244923456789 (Angola). Números de outros países: escrever com "+" (ex.: +55 11 91234 5678).
   const telefone = (() => {
     const digitos = numero.replace(/\D/g, '');
-    if (digitos.startsWith('244')) return `+${digitos}`;
+    if (numero.trim().startsWith('+') || digitos.startsWith('244')) return `+${digitos}`;
     return `+244${digitos}`;
   })();
-  const numeroValido = /^\+2449\d{8}$/.test(telefone);
+  const numeroValido = telefone.startsWith('+244') ? /^\+2449\d{8}$/.test(telefone) : /^\+\d{8,15}$/.test(telefone);
+  const [aEntrarGoogle, setAEntrarGoogle] = useState(false);
+
+  async function google() {
+    setErro(null);
+    setAEntrarGoogle(true);
+    try {
+      await entrarComGoogle(); // se correr bem, o ProvedorSessao muda de ecrã sozinho
+    } catch {
+      setErro('Não foi possível entrar com o Google. Tenta outra vez.');
+    } finally {
+      setAEntrarGoogle(false);
+    }
+  }
 
   async function enviarCodigo() {
     setErro(null);
@@ -49,9 +63,15 @@ export default function Entrar() {
 
         {!enviado ? (
           <>
+            <Botao titulo="Entrar com Google" variante="escuro" onPress={google} carregando={aEntrarGoogle} />
+            <View style={s.ou}>
+              <View style={s.traco} />
+              <Text style={s.texto}>ou com o número de telemóvel</Text>
+              <View style={s.traco} />
+            </View>
             <Campo
               rotulo="Número de telemóvel"
-              placeholder="9XX XXX XXX"
+              placeholder="9XX XXX XXX  (outro país: +código)"
               keyboardType="phone-pad"
               autoComplete="tel"
               value={numero}
@@ -87,4 +107,6 @@ const s = StyleSheet.create({
   logoTexto: { color: '#FFFFFF', fontWeight: '800', fontSize: 20 },
   titulo: { fontSize: 28, fontWeight: '800', color: cores.tinta },
   texto: { fontSize: 15, lineHeight: 22, color: cores.cinza },
+  ou: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  traco: { flex: 1, height: 1, backgroundColor: cores.linha },
 });

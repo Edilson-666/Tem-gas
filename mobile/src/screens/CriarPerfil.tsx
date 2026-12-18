@@ -15,6 +15,7 @@ const OPCOES: { papel: Papel; titulo: string; texto: string }[] = [
 export default function CriarPerfil() {
   const { sessao, recarregarPerfil, sair } = useSessao();
   const [nome, setNome] = useState('');
+  const [contacto, setContacto] = useState(sessao?.user.phone ? `+${sessao.user.phone.replace(/^\+/, '')}` : '');
   const [papel, setPapel] = useState<Papel>('comprador');
   const [aGuardar, setAGuardar] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
@@ -24,7 +25,7 @@ export default function CriarPerfil() {
     setErro(null);
     setAGuardar(true);
     const id = sessao.user.id;
-    const { error } = await supabase.from('perfis').insert({ id, nome: nome.trim(), papel, telefone: sessao.user.phone ?? null });
+    const { error } = await supabase.from('perfis').insert({ id, nome: nome.trim(), papel, telefone: contacto.trim() || null });
     if (!error && papel === 'motoqueiro') {
       await supabase.from('motas').insert({ id });
     }
@@ -38,6 +39,13 @@ export default function CriarPerfil() {
       <ScrollView contentContainerStyle={s.conteudo}>
         <Text style={s.titulo}>Bem-vindo ao Tem Gás</Text>
         <Campo rotulo="O teu nome" placeholder="Ex.: Ana" value={nome} onChangeText={setNome} autoCapitalize="words" />
+        <Campo
+          rotulo="Número para contacto (opcional)"
+          placeholder="Para o motoqueiro ou o cliente te ligar"
+          keyboardType="phone-pad"
+          value={contacto}
+          onChangeText={setContacto}
+        />
         <Text style={s.rotulo}>Como vais usar a app?</Text>
         {OPCOES.map((o) => {
           const activo = papel === o.papel;

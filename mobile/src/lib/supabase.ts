@@ -15,5 +15,6 @@ export const supabase = createClient(url, anonKey, {
     autoRefreshToken: true,
     persistSession: true,
     detectSessionInUrl: false,
+    flowType: 'pkce', // necessário para o login com Google na app
   },
 });

@@ -37,7 +37,8 @@
           "cameraPermission": "Para tirares a foto da frente da tua loja."
         }
       ],
-      "@maplibre/maplibre-react-native"
+      "@maplibre/maplibre-react-native",
+      "expo-web-browser"
     ]
   }
 }
