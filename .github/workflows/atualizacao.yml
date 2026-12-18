@@ -62,3 +62,12 @@ jobs:
             --platform android \
             --message "$(echo "$MENSAGEM" | head -n 1)" \
             --non-interactive
+
+      - name: Verificar o pacote enviado
+        if: steps.segredos.outputs.ok == 'true'
+        working-directory: mobile
+        run: |
+          f=$(ls dist/_expo/static/js/android/*.hbc | head -1)
+          echo "Pacote: $f"
+          echo "Endereço do Supabase dentro do pacote: $(grep -c 'supabase.co' "$f" || true)"
+          echo "Menu novo dentro do pacote: $(grep -c 'Mudar de perfil' "$f" || true)"
