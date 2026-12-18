@@ -14,6 +14,9 @@ on:
       - 'mobile/package-lock.json'
       - 'mobile/app.json'
       - 'mobile/eas.json'
+      - 'mobile/app.config.js'
+      - 'mobile/google-services.json'
+      - 'mobile/assets/**'
       - '.github/workflows/apk.yml'
 
 permissions:

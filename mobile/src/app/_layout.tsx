@@ -1,7 +1,8 @@
 import { Slot } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { ProvedorSessao } from '../lib/sessao';
+import { ProvedorSessao, useSessao } from '../lib/sessao';
+import { useNotificacoes } from '../lib/notificacoes';
 import { useAtualizacoes } from '../lib/atualizacoes';
 
 export default function Raiz() {
@@ -10,8 +11,15 @@ export default function Raiz() {
     <SafeAreaProvider>
       <ProvedorSessao>
         <StatusBar style="dark" />
+        <Notificacoes />
         <Slot />
       </ProvedorSessao>
     </SafeAreaProvider>
   );
+}
+
+function Notificacoes() {
+  const { perfil } = useSessao();
+  useNotificacoes(perfil?.id);
+  return null;
 }

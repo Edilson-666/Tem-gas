@@ -63,6 +63,8 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
       return null;
     },
     sair: async () => {
+      // Este telemóvel deixa de receber as notificações desta conta
+      if (sessao) await supabase.from('tokens_push').delete().eq('perfil_id', sessao.user.id);
       await supabase.auth.signOut();
     },
   };

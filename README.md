@@ -61,6 +61,16 @@ Para gerar o ficheiro de instalação (APK/AAB) para a Play Store: `npx eas buil
   (`apk.yml`) e é preciso instalá-lo. Nesses casos, aumentar `version` em `app.json`: só telemóveis com a
   mesma versão recebem as atualizações.
 
+## Notificações
+
+O servidor avisa: o motoqueiro quando chega um pedido; o comprador quando o pedido é aceite, recusado ou entregue; e quem carregou em "Avisar-me" quando a loja volta a ter gás. As notificações passam pelo serviço gratuito do Expo, que usa o Firebase da Google no Android.
+
+1. **Supabase:** no SQL Editor, corre `supabase/notificacoes.sql` (uma vez).
+2. **Firebase** (console.firebase.google.com): cria um projecto e junta uma app Android com o pacote `ao.temgas.app`. Descarrega o `google-services.json` e põe-no em `mobile/` (não é segredo; o GitHub Actions gera o APK novo sozinho).
+3. **Chave do Firebase para o Expo:** em Firebase › Definições do projecto › Contas de serviço › "Gerar nova chave privada". Esse ficheiro **é segredo**: não o ponhas no GitHub. Envia-o só em expo.dev › projecto Tem Gás › Credentials › Android › `ao.temgas.app` › FCM V1 service account key.
+
+O menu "Mudar de perfil" mostra no fundo se as notificações estão ativas neste telemóvel.
+
 ## Como funcionam as rotas
 As rotas pelas ruas vêm dos servidores públicos do OpenStreetMap (OSRM), em `src/lib/rota.ts`.
 Servem para testes. Com muitos utilizadores, é preciso um servidor OSRM próprio ou a Google Directions API.

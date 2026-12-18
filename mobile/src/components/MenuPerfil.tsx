@@ -6,6 +6,7 @@ import { OPCOES_PAPEL } from '../lib/papeis';
 import type { Papel } from '../lib/tipos';
 import { Aviso, Botao, cores } from './ui';
 import { estadoAtualizacao, versaoActual } from '../lib/atualizacoes';
+import { estadoNotificacoes } from '../lib/notificacoes';
 
 /**
  * Menu "Mudar de perfil": trocar entre comprador, vendedor e motoqueiro, ou sair da conta.
@@ -87,6 +88,8 @@ export function MenuPerfil({ aparencia = 'icone', corIcone = cores.cinza }: { ap
             {versaoActual()}
             {'\n'}
             {estadoAtualizacao}
+            {'\n'}
+            {estadoNotificacoes}
           </Text>
         </View>
       </Modal>
