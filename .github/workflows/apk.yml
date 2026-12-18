@@ -1,0 +1,87 @@
+# Constrói o APK Android da app na nuvem (sem precisar de computador).
+# Para correr à mão: GitHub › Actions › "Gerar APK Android" › Run workflow.
+# O APK fica para descarregar em: GitHub › Releases › "APK de teste".
+name: Gerar APK Android
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, claude/magical-dijkstra-ksgr72]
+    paths:
+      - 'mobile/**'
+      - '.github/workflows/apk.yml'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      EXPO_PUBLIC_SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+      GOOGLE_MAPS_API_KEY: ${{ secrets.GOOGLE_MAPS_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Verificar segredos
+        id: segredos
+        run: |
+          if [ -z "$EXPO_PUBLIC_SUPABASE_URL" ] || [ -z "$EXPO_PUBLIC_SUPABASE_ANON_KEY" ]; then
+            echo "::warning::Faltam os segredos SUPABASE_URL e/ou SUPABASE_ANON_KEY. O APK é construído só para teste e NÃO é publicado."
+            echo "completo=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "completo=true" >> "$GITHUB_OUTPUT"
+          fi
+          if [ -z "$GOOGLE_MAPS_API_KEY" ]; then
+            echo "::warning::Falta o segredo GOOGLE_MAPS_API_KEY: o mapa vai aparecer em branco."
+          fi
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Instalar dependências
+        working-directory: mobile
+        run: npm ci
+
+      - name: Gerar projecto Android
+        working-directory: mobile
+        run: npx expo prebuild --platform android --no-install
+
+      - name: Construir APK
+        working-directory: mobile/android
+        run: ./gradlew assembleRelease --no-daemon
+
+      - name: Guardar APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: tem-gas-apk
+          path: mobile/android/app/build/outputs/apk/release/app-release.apk
+
+      - name: Publicar em Releases ("APK de teste")
+        if: steps.segredos.outputs.completo == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp mobile/android/app/build/outputs/apk/release/app-release.apk tem-gas.apk
+          gh release delete apk-teste --yes --cleanup-tag || true
+          gh release create apk-teste tem-gas.apk \
+            --prerelease \
+            --target "$GITHUB_SHA" \
+            --title "APK de teste" \
+            --notes "Versão de teste da app Tem Gás, construída a partir de $GITHUB_REF_NAME ($GITHUB_SHA). Descarrega o ficheiro tem-gas.apk e instala no telemóvel Android."

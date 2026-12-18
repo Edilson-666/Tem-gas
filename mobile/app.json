@@ -36,12 +36,6 @@
           "photosPermission": "Para escolheres a foto da frente da tua loja.",
           "cameraPermission": "Para tirares a foto da frente da tua loja."
         }
-      ],
-      [
-        "react-native-maps",
-        {
-          "androidGoogleMapsApiKey": "COLOCA_AQUI_A_CHAVE_GOOGLE_MAPS"
-        }
       ]
     ]
   }
