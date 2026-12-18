@@ -10,6 +10,7 @@ interface EstadoSessao {
   recarregarPerfil: () => Promise<void>;
   mudarPapel: (papel: Papel) => Promise<string | null>;
   sair: () => Promise<void>;
+  apagarConta: () => Promise<string | null>;
 }
 
 const Contexto = createContext<EstadoSessao | null>(null);
@@ -66,6 +67,21 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
       // Este telemóvel deixa de receber as notificações desta conta
       if (sessao) await supabase.from('tokens_push').delete().eq('perfil_id', sessao.user.id);
       await supabase.auth.signOut();
+    },
+    /** Apaga para sempre a conta e todos os dados. Devolve a mensagem de erro, ou null se correu bem. */
+    apagarConta: async () => {
+      if (!sessao) return 'Sem sessão';
+      const id = sessao.user.id;
+      // 1. Fotos da loja (os ficheiros não se apagam sozinhos com a conta)
+      const { data: fotos } = await supabase.storage.from('fotos-lojas').list(id, { limit: 100 });
+      if (fotos && fotos.length > 0) {
+        await supabase.storage.from('fotos-lojas').remove(fotos.map((f) => `${id}/${f.name}`));
+      }
+      // 2. A conta, e com ela perfil, loja, mota, pedidos, avisos, avaliações e notificações
+      const { error } = await supabase.rpc('apagar_minha_conta');
+      if (error) return error.message;
+      await supabase.auth.signOut({ scope: 'local' });
+      return null;
     },
   };
 

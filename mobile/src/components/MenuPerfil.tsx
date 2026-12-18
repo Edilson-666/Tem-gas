@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useSessao } from '../lib/sessao';
 import { OPCOES_PAPEL } from '../lib/papeis';
@@ -13,10 +13,33 @@ import { estadoNotificacoes } from '../lib/notificacoes';
  * `aparencia`: "icone" para o canto do cabeçalho, "botao" para um botão largo.
  */
 export function MenuPerfil({ aparencia = 'icone', corIcone = cores.cinza }: { aparencia?: 'icone' | 'botao'; corIcone?: string }) {
-  const { perfil, mudarPapel, sair } = useSessao();
+  const { perfil, mudarPapel, sair, apagarConta } = useSessao();
   const [aberto, setAberto] = useState(false);
   const [aMudar, setAMudar] = useState<Papel | null>(null);
   const [erro, setErro] = useState<string | null>(null);
+  const [aApagar, setAApagar] = useState(false);
+
+  function confirmarApagar() {
+    Alert.alert(
+      'Apagar a tua conta?',
+      'Isto apaga para sempre o teu perfil, a tua loja e a foto, a tua mota, os teus pedidos e as avaliações que fizeste. Não dá para desfazer.',
+      [
+        { text: 'Cancelar', style: 'cancel' },
+        {
+          text: 'Apagar para sempre',
+          style: 'destructive',
+          onPress: async () => {
+            setErro(null);
+            setAApagar(true);
+            const e = await apagarConta();
+            setAApagar(false);
+            if (e) setErro(`Não foi possível apagar a conta: ${e}`);
+            else setAberto(false);
+          },
+        },
+      ],
+    );
+  }
 
   async function escolher(papel: Papel) {
     if (papel === perfil?.papel) {
@@ -84,6 +107,14 @@ export function MenuPerfil({ aparencia = 'icone', corIcone = cores.cinza }: { ap
             }}
           />
           <Botao titulo="Fechar" variante="contorno" onPress={() => setAberto(false)} />
+          <Pressable
+            accessibilityRole="button"
+            onPress={confirmarApagar}
+            disabled={aApagar}
+            style={{ minHeight: 44, alignItems: 'center', justifyContent: 'center' }}
+          >
+            <Text style={s.apagar}>{aApagar ? 'A apagar a conta…' : 'Apagar a minha conta'}</Text>
+          </Pressable>
           <Text style={s.versao}>
             {versaoActual()}
             {'\n'}
@@ -120,6 +151,7 @@ const s = StyleSheet.create({
     padding: 14,
   },
   opcaoActual: { borderColor: cores.laranja, borderWidth: 2, backgroundColor: '#FFF7F2' },
+  apagar: { fontSize: 14, fontWeight: '600', color: cores.vermelho, textDecorationLine: 'underline' },
   versao: { fontSize: 11, color: cores.cinza, textAlign: 'center' },
   opcaoTitulo: { fontSize: 16, fontWeight: '700', color: cores.tinta },
 });
