@@ -12,6 +12,7 @@ import { distanciaMetros, formatarDistancia, formatarDuracao, formatarPreco, haQ
 import { temGas, type Coordenada, type Loja, type Mota, type Tamanho } from '../lib/tipos';
 import { Pino } from '../components/Pino';
 import { Mapa, type MapaRef } from '../components/Mapa';
+import { MenuPerfil } from '../components/MenuPerfil';
 import { Aviso, Botao, Etiqueta, cores } from '../components/ui';
 
 type Filtro = 'todos' | 'gas' | 'motas';
@@ -20,7 +21,7 @@ type Item =
   | { tipo: 'mota'; id: string; nome: string; pos: Coordenada; dados: Mota; distancia: number | null };
 
 export default function Comprador() {
-  const { sessao, sair } = useSessao();
+  const { sessao } = useSessao();
   const meuId = sessao?.user.id;
   const { posicao, erro: erroLocalizacao } = useLocalizacao(15000);
   const lojas = useLojas();
@@ -138,9 +139,7 @@ export default function Comprador() {
             </View>
             <Text style={s.marca}>Tem Gás</Text>
           </View>
-          <Pressable accessibilityRole="button" accessibilityLabel="Sair" onPress={sair} hitSlop={10}>
-            <MaterialCommunityIcons name="logout" size={22} color={cores.cinza} />
-          </Pressable>
+          <MenuPerfil />
         </View>
         <View style={[s.linha, { gap: 8, justifyContent: 'flex-start' }]}>
           {(

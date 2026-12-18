@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
@@ -11,6 +11,7 @@ import { haQuantoTempo } from '../lib/formatar';
 import { temGas, type Loja } from '../lib/tipos';
 import { Aviso, Botao, Campo, Contador, Etiqueta, cores } from '../components/ui';
 import { CampoPreco } from '../components/CampoPreco';
+import { MenuPerfil } from '../components/MenuPerfil';
 
 /** Tira ou escolhe uma foto e envia-a para o Storage. Devolve o endereço público. */
 async function escolherEEnviarFoto(dono: string, origem: 'camera' | 'galeria'): Promise<string | null> {
@@ -39,7 +40,7 @@ async function escolherEEnviarFoto(dono: string, origem: 'camera' | 'galeria'): 
 }
 
 export default function Vendedor() {
-  const { sessao, sair } = useSessao();
+  const { sessao } = useSessao();
   const meuId = sessao?.user.id;
   const [loja, setLoja] = useState<Loja | null>(null);
   const [carregado, setCarregado] = useState(false);
@@ -58,13 +59,13 @@ export default function Vendedor() {
   }, [meuId]);
 
   if (!carregado || !meuId) return <SafeAreaView style={{ flex: 1, backgroundColor: cores.fundo }} />;
-  if (!loja) return <RegistarLoja dono={meuId} onCriada={setLoja} onSair={sair} />;
-  return <PainelLoja loja={loja} onMudou={setLoja} onSair={sair} />;
+  if (!loja) return <RegistarLoja dono={meuId} onCriada={setLoja} />;
+  return <PainelLoja loja={loja} onMudou={setLoja} />;
 }
 
 /* ------------------------------------------------------------------ */
 
-function RegistarLoja(props: { dono: string; onCriada: (l: Loja) => void; onSair: () => void }) {
+function RegistarLoja(props: { dono: string; onCriada: (l: Loja) => void }) {
   const { posicao, erro: erroLocalizacao } = useLocalizacao(30000);
   const [nome, setNome] = useState('');
   const [referencia, setReferencia] = useState('');
@@ -111,7 +112,7 @@ function RegistarLoja(props: { dono: string; onCriada: (l: Loja) => void; onSair
           <Aviso tipo={posicao ? 'sucesso' : 'espera'}>{posicao ? 'Localização encontrada.' : 'A procurar a localização…'}</Aviso>
         )}
         <Botao titulo="Registar loja" onPress={guardar} carregando={aGuardar} desactivado={!posicao || nome.trim().length < 2} />
-        <Botao titulo="Sair" variante="contorno" onPress={props.onSair} />
+        <MenuPerfil aparencia="botao" />
       </ScrollView>
     </SafeAreaView>
   );
@@ -119,7 +120,7 @@ function RegistarLoja(props: { dono: string; onCriada: (l: Loja) => void; onSair
 
 /* ------------------------------------------------------------------ */
 
-function PainelLoja(props: { loja: Loja; onMudou: (l: Loja) => void; onSair: () => void }) {
+function PainelLoja(props: { loja: Loja; onMudou: (l: Loja) => void }) {
   const { loja } = props;
   const { posicao } = useLocalizacao(60000);
   const tem = temGas(loja);
@@ -146,9 +147,7 @@ function PainelLoja(props: { loja: Loja; onMudou: (l: Loja) => void; onSair: () 
             <Text style={s.tituloGrande}>{loja.nome}</Text>
             <Text style={s.cinza}>Painel do vendedor</Text>
           </View>
-          <Pressable accessibilityRole="button" accessibilityLabel="Sair" onPress={props.onSair} hitSlop={10}>
-            <MaterialCommunityIcons name="logout" size={22} color={cores.cinza} />
-          </Pressable>
+          <MenuPerfil />
         </View>
 
         <View style={[s.faixa, { backgroundColor: tem ? cores.verde : cores.vermelho }]}>

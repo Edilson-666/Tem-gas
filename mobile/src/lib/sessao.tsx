@@ -1,13 +1,14 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { supabase } from './supabase';
-import type { Perfil } from './tipos';
+import type { Papel, Perfil } from './tipos';
 
 interface EstadoSessao {
   carregando: boolean;
   sessao: Session | null;
   perfil: Perfil | null;
   recarregarPerfil: () => Promise<void>;
+  mudarPapel: (papel: Papel) => Promise<string | null>;
   sair: () => Promise<void>;
 }
 
@@ -45,6 +46,22 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
     sessao,
     perfil,
     recarregarPerfil: () => carregarPerfil(sessao),
+    /** Muda o perfil (comprador / vendedor / motoqueiro). Devolve a mensagem de erro, ou null se correu bem. */
+    mudarPapel: async (papel) => {
+      if (!sessao) return 'Sem sessão';
+      const id = sessao.user.id;
+      if (perfil?.papel === 'motoqueiro' && papel !== 'motoqueiro') {
+        // Ao deixar de ser motoqueiro, a mota sai do mapa
+        await supabase.from('motas').update({ disponivel: false }).eq('id', id);
+      }
+      if (papel === 'motoqueiro') {
+        await supabase.from('motas').upsert({ id }, { onConflict: 'id', ignoreDuplicates: true });
+      }
+      const { error } = await supabase.from('perfis').update({ papel }).eq('id', id);
+      if (error) return error.message;
+      await carregarPerfil(sessao);
+      return null;
+    },
     sair: async () => {
       await supabase.auth.signOut();
     },

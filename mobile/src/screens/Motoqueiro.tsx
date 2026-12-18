@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { supabase } from '../lib/supabase';
 import { useSessao } from '../lib/sessao';
 import { usePedidos, usePerfilBasico } from '../lib/dados';
@@ -12,9 +11,10 @@ import type { Mota, Pedido } from '../lib/tipos';
 import { Aviso, Botao, Contador, cores } from '../components/ui';
 import { CampoPreco } from '../components/CampoPreco';
 import { Mapa, type MapaRef } from '../components/Mapa';
+import { MenuPerfil } from '../components/MenuPerfil';
 
 export default function Motoqueiro() {
-  const { sessao, perfil, sair } = useSessao();
+  const { sessao, perfil } = useSessao();
   const meuId = sessao?.user.id;
   const [mota, setMota] = useState<Mota | null>(null);
   const disponivel = !!mota?.disponivel;
@@ -121,9 +121,7 @@ export default function Motoqueiro() {
                 {disponivel ? 'Disponível' : 'Offline'}
               </Text>
             </Pressable>
-            <Pressable accessibilityRole="button" accessibilityLabel="Sair" onPress={sair} hitSlop={10}>
-              <MaterialCommunityIcons name="logout" size={22} color="#C9D1D9" />
-            </Pressable>
+            <MenuPerfil corIcone="#C9D1D9" />
           </View>
         </View>
       </View>

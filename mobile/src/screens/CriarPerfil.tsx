@@ -4,13 +4,9 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { supabase } from '../lib/supabase';
 import { useSessao } from '../lib/sessao';
 import type { Papel } from '../lib/tipos';
+import { OPCOES_PAPEL as OPCOES } from '../lib/papeis';
 import { Aviso, Botao, Campo, cores } from '../components/ui';
 
-const OPCOES: { papel: Papel; titulo: string; texto: string }[] = [
-  { papel: 'comprador', titulo: 'Quero comprar gás', texto: 'Ver onde há gás e pedir entrega.' },
-  { papel: 'vendedor', titulo: 'Tenho uma loja ou depósito', texto: 'Mostrar no mapa se tenho gás.' },
-  { papel: 'motoqueiro', titulo: 'Vendo gás de mota', texto: 'Aparecer no mapa e receber pedidos.' },
-];
 
 export default function CriarPerfil() {
   const { sessao, recarregarPerfil, sair } = useSessao();
