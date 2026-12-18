@@ -32,7 +32,7 @@ async function escolherEEnviarFoto(dono: string, origem: 'camera' | 'galeria'): 
   const caminho = `${dono}/${Date.now()}.${tipo.split('/')[1] ?? 'jpg'}`;
   const { error } = await supabase.storage.from('fotos-lojas').upload(caminho, bytes, { contentType: tipo, upsert: true });
   if (error) {
-    Alert.alert('Erro', 'Não foi possível enviar a foto. Tenta outra vez.');
+    Alert.alert('Erro', `Não foi possível enviar a foto: ${error.message}`);
     return null;
   }
   return supabase.storage.from('fotos-lojas').getPublicUrl(caminho).data.publicUrl;
@@ -87,7 +87,7 @@ function RegistarLoja(props: { dono: string; onCriada: (l: Loja) => void; onSair
       .select()
       .single();
     setAGuardar(false);
-    if (error || !data) Alert.alert('Erro', 'Não foi possível registar a loja.');
+    if (error || !data) Alert.alert('Erro', `Não foi possível registar a loja: ${error?.message ?? 'sem resposta'}`);
     else props.onCriada(data as Loja);
   }
 

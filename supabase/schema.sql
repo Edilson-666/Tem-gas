@@ -171,6 +171,11 @@ create policy "mudar pedido" on pedidos for update to authenticated
 create policy "meus avisos" on avisos for all to authenticated
   using (comprador_id = auth.uid()) with check (comprador_id = auth.uid());
 
+-- Autorização para a app (utilizadores com sessão) usar as tabelas.
+-- Em projectos novos do Supabase isto nem sempre é dado automaticamente.
+grant usage on schema public to authenticated;
+grant select, insert, update, delete on table perfis, lojas, motas, pedidos, avisos to authenticated;
+
 -- =====================================================================
 -- Tempo real (mapa e pedidos actualizam-se sozinhos)
 -- =====================================================================

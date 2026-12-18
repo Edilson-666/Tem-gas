@@ -27,8 +27,8 @@ export default function Entrar() {
     setAEntrarGoogle(true);
     try {
       await entrarComGoogle(); // se correr bem, o ProvedorSessao muda de ecrã sozinho
-    } catch {
-      setErro('Não foi possível entrar com o Google. Tenta outra vez.');
+    } catch (e) {
+      setErro(`Não foi possível entrar com o Google: ${e instanceof Error ? e.message : String(e)}`);
     } finally {
       setAEntrarGoogle(false);
     }
@@ -39,7 +39,7 @@ export default function Entrar() {
     setACarregar(true);
     const { error } = await supabase.auth.signInWithOtp({ phone: telefone });
     setACarregar(false);
-    if (error) setErro('Não foi possível enviar o SMS. Confirma o número e tenta outra vez.');
+    if (error) setErro(`Não foi possível enviar o SMS: ${error.message}`);
     else setEnviado(true);
   }
 

@@ -30,7 +30,7 @@ export default function CriarPerfil() {
       await supabase.from('motas').insert({ id });
     }
     setAGuardar(false);
-    if (error) setErro('Não foi possível guardar. Tenta outra vez.');
+    if (error) setErro(`Não foi possível guardar: ${error.message}`);
     else await recarregarPerfil();
   }
 
