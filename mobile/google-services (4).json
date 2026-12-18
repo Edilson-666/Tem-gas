@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "409285813492",
+    "project_id": "tem-gas-971e2",
+    "storage_bucket": "tem-gas-971e2.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:409285813492:android:479f97b1ce542e52bdaaa1",
+        "android_client_info": {
+          "package_name": "ao.temgas.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDi6HnaD8wkfbCAgACPip93CCusfcqkOcc"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
