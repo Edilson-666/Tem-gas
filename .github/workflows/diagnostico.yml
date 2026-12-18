@@ -22,7 +22,7 @@ jobs:
         run: |
           url=$(grep -o '"launchAsset":{[^}]*}' resposta.txt | grep -o '"url":"[^"]*"' | cut -d'"' -f4)
           echo "Pacote: $url"
-          curl -sSL -o pacote.bin "$url"
+          curl -sSL --compressed -H "accept-encoding: br, gzip" -o pacote.bin "$url"; file pacote.bin; head -c 300 pacote.bin | od -c | head -5
           ls -la pacote.bin
           echo "Tem supabase.co: $(grep -c 'supabase.co' pacote.bin || true)"
           echo "Tem a mensagem de falta de configuração: $(grep -c 'Falta configurar' pacote.bin || true)"
