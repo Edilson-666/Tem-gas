@@ -1,0 +1,189 @@
+-- =====================================================================
+-- Tem Gás — base de dados (Supabase / PostgreSQL)
+-- Correr uma vez no SQL Editor do projecto Supabase.
+-- =====================================================================
+
+-- ---------- Tipos ----------
+create type papel as enum ('comprador', 'vendedor', 'motoqueiro');
+create type estado_pedido as enum ('pendente', 'aceite', 'recusado', 'cancelado', 'entregue');
+
+-- ---------- Perfis (um por utilizador) ----------
+create table perfis (
+  id         uuid primary key references auth.users on delete cascade,
+  nome       text not null check (char_length(nome) between 2 and 60),
+  telefone   text,
+  papel      papel not null default 'comprador',
+  criado_em  timestamptz not null default now()
+);
+
+-- ---------- Lojas / depósitos fixos ----------
+create table lojas (
+  id              uuid primary key default gen_random_uuid(),
+  dono_id         uuid not null unique references perfis (id) on delete cascade,
+  nome            text not null check (char_length(nome) between 2 and 80),
+  referencia      text,                         -- ex.: "ao lado da escola, portão azul"
+  lat             double precision not null,
+  lng             double precision not null,
+  foto_url        text,                         -- foto da frente do local
+  stock_6kg       int not null default 0 check (stock_6kg >= 0),
+  stock_12kg      int not null default 0 check (stock_12kg >= 0),
+  preco_6kg       int check (preco_6kg >= 0),   -- em Kz
+  preco_12kg      int check (preco_12kg >= 0),
+  actualizado_em  timestamptz not null default now()
+);
+
+-- ---------- Motas de 3 rodas (uma por motoqueiro) ----------
+create table motas (
+  id              uuid primary key references perfis (id) on delete cascade,
+  disponivel      boolean not null default false,
+  lat             double precision,
+  lng             double precision,
+  stock_6kg       int not null default 0 check (stock_6kg >= 0),
+  stock_12kg      int not null default 0 check (stock_12kg >= 0),
+  preco_6kg       int check (preco_6kg >= 0),
+  preco_12kg      int check (preco_12kg >= 0),
+  actualizado_em  timestamptz not null default now()
+);
+
+-- ---------- Pedidos de entrega (comprador -> mota) ----------
+create table pedidos (
+  id              uuid primary key default gen_random_uuid(),
+  comprador_id    uuid not null references perfis (id) on delete cascade,
+  mota_id         uuid not null references motas (id) on delete cascade,
+  tamanho         text not null check (tamanho in ('6kg', '12kg')),
+  quantidade      int not null default 1 check (quantidade between 1 and 5),
+  lat             double precision not null,   -- onde o comprador está
+  lng             double precision not null,
+  referencia      text,
+  estado          estado_pedido not null default 'pendente',
+  criado_em       timestamptz not null default now(),
+  actualizado_em  timestamptz not null default now()
+);
+create index pedidos_mota_idx on pedidos (mota_id, estado);
+create index pedidos_comprador_idx on pedidos (comprador_id, estado);
+
+-- ---------- "Avisar-me quando tiver gás" ----------
+create table avisos (
+  comprador_id  uuid not null references perfis (id) on delete cascade,
+  loja_id       uuid not null references lojas (id) on delete cascade,
+  criado_em     timestamptz not null default now(),
+  primary key (comprador_id, loja_id)
+);
+
+-- =====================================================================
+-- Gatilhos
+-- =====================================================================
+
+-- Data de actualização automática
+create function tocar_actualizado() returns trigger language plpgsql as $$
+begin
+  new.actualizado_em := now();
+  return new;
+end $$;
+
+create trigger lojas_tocar before update on lojas for each row execute function tocar_actualizado();
+create trigger motas_tocar before update on motas for each row execute function tocar_actualizado();
+create trigger pedidos_tocar before update on pedidos for each row execute function tocar_actualizado();
+
+-- Regras de mudança de estado de um pedido:
+--   motoqueiro: pendente -> aceite | recusado ; aceite -> entregue
+--   comprador:  pendente | aceite -> cancelado
+-- Ao entregar, desconta o stock da mota.
+create function validar_pedido() returns trigger language plpgsql security definer set search_path = public as $$
+declare
+  eu uuid := auth.uid();
+begin
+  if new.comprador_id <> old.comprador_id or new.mota_id <> old.mota_id
+     or new.tamanho <> old.tamanho or new.quantidade <> old.quantidade then
+    raise exception 'Só o estado do pedido pode ser alterado';
+  end if;
+
+  if new.estado = old.estado then
+    return new;
+  end if;
+
+  if eu = old.mota_id then
+    if not ((old.estado = 'pendente' and new.estado in ('aceite', 'recusado'))
+         or (old.estado = 'aceite' and new.estado = 'entregue')) then
+      raise exception 'Mudança de estado não permitida';
+    end if;
+  elsif eu = old.comprador_id then
+    if not (old.estado in ('pendente', 'aceite') and new.estado = 'cancelado') then
+      raise exception 'Mudança de estado não permitida';
+    end if;
+  else
+    raise exception 'Sem permissão';
+  end if;
+
+  if new.estado = 'entregue' then
+    update motas set
+      stock_6kg  = greatest(0, stock_6kg  - case when new.tamanho = '6kg'  then new.quantidade else 0 end),
+      stock_12kg = greatest(0, stock_12kg - case when new.tamanho = '12kg' then new.quantidade else 0 end)
+    where id = new.mota_id;
+  end if;
+
+  return new;
+end $$;
+
+create trigger pedidos_validar before update on pedidos for each row execute function validar_pedido();
+
+-- =====================================================================
+-- Segurança (Row Level Security)
+-- =====================================================================
+alter table perfis  enable row level security;
+alter table lojas   enable row level security;
+alter table motas   enable row level security;
+alter table pedidos enable row level security;
+alter table avisos  enable row level security;
+
+-- Perfis: vejo o meu, e o da pessoa com quem tenho um pedido.
+create policy "perfil proprio" on perfis for select to authenticated
+  using (id = auth.uid()
+    or exists (select 1 from pedidos p
+               where (p.comprador_id = auth.uid() and p.mota_id = perfis.id)
+                  or (p.mota_id = auth.uid() and p.comprador_id = perfis.id))
+    or exists (select 1 from motas m where m.id = perfis.id and m.disponivel));
+create policy "criar perfil" on perfis for insert to authenticated with check (id = auth.uid());
+create policy "editar perfil" on perfis for update to authenticated using (id = auth.uid());
+
+-- Lojas: todos vêem; só o dono cria/edita.
+create policy "ver lojas" on lojas for select to authenticated using (true);
+create policy "criar loja" on lojas for insert to authenticated with check (dono_id = auth.uid());
+create policy "editar loja" on lojas for update to authenticated using (dono_id = auth.uid());
+
+-- Motas: vêem-se as disponíveis, a minha, e a do meu pedido activo.
+create policy "ver motas" on motas for select to authenticated
+  using (disponivel or id = auth.uid()
+    or exists (select 1 from pedidos p where p.mota_id = motas.id
+               and p.comprador_id = auth.uid() and p.estado in ('pendente', 'aceite')));
+create policy "criar mota" on motas for insert to authenticated with check (id = auth.uid());
+create policy "editar mota" on motas for update to authenticated using (id = auth.uid());
+
+-- Pedidos: só o comprador e o motoqueiro envolvidos.
+create policy "ver pedidos" on pedidos for select to authenticated
+  using (comprador_id = auth.uid() or mota_id = auth.uid());
+create policy "fazer pedido" on pedidos for insert to authenticated
+  with check (comprador_id = auth.uid() and estado = 'pendente');
+create policy "mudar pedido" on pedidos for update to authenticated
+  using (comprador_id = auth.uid() or mota_id = auth.uid());
+
+-- Avisos: cada um gere os seus.
+create policy "meus avisos" on avisos for all to authenticated
+  using (comprador_id = auth.uid()) with check (comprador_id = auth.uid());
+
+-- =====================================================================
+-- Tempo real (mapa e pedidos actualizam-se sozinhos)
+-- =====================================================================
+alter publication supabase_realtime add table lojas, motas, pedidos;
+
+-- =====================================================================
+-- Fotos das lojas (Storage)
+-- Cada vendedor guarda a foto na pasta com o seu id: fotos-lojas/<id>/...
+-- =====================================================================
+insert into storage.buckets (id, name, public) values ('fotos-lojas', 'fotos-lojas', true)
+  on conflict (id) do nothing;
+
+create policy "enviar foto da minha loja" on storage.objects for insert to authenticated
+  with check (bucket_id = 'fotos-lojas' and (storage.foldername(name))[1] = auth.uid()::text);
+create policy "trocar foto da minha loja" on storage.objects for update to authenticated
+  using (bucket_id = 'fotos-lojas' and (storage.foldername(name))[1] = auth.uid()::text);

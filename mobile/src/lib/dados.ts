@@ -1,0 +1,127 @@
+import { useCallback, useEffect, useState } from 'react';
+import { supabase } from './supabase';
+import type { Loja, Mota, Pedido } from './tipos';
+
+// Uma mota que não manda a posição há mais de 10 minutos deixa de aparecer
+// (por exemplo, o motoqueiro fechou a app sem ficar offline).
+const MOTA_EXPIRA_MS = 10 * 60 * 1000;
+
+function substituir<T extends { id: string }>(lista: T[], item: T): T[] {
+  const i = lista.findIndex((x) => x.id === item.id);
+  if (i === -1) return [...lista, item];
+  const nova = lista.slice();
+  nova[i] = item;
+  return nova;
+}
+
+/** Todas as lojas, actualizadas em tempo real. */
+export function useLojas() {
+  const [lojas, setLojas] = useState<Loja[]>([]);
+
+  useEffect(() => {
+    supabase.from('lojas').select('*').then(({ data }) => data && setLojas(data as Loja[]));
+    const canal = supabase
+      .channel('lojas')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'lojas' }, (p) => {
+        if (p.eventType === 'DELETE') setLojas((l) => l.filter((x) => x.id !== (p.old as Loja).id));
+        else setLojas((l) => substituir(l, p.new as Loja));
+      })
+      .subscribe();
+    return () => {
+      supabase.removeChannel(canal);
+    };
+  }, []);
+
+  return lojas;
+}
+
+/** Motas disponíveis, com a posição em tempo real. */
+export function useMotasDisponiveis() {
+  const [motas, setMotas] = useState<Mota[]>([]);
+  const [agora, setAgora] = useState(Date.now());
+
+  const carregar = useCallback(() => {
+    supabase
+      .from('motas')
+      .select('*')
+      .eq('disponivel', true)
+      .then(({ data }) => data && setMotas(data as Mota[]));
+  }, []);
+
+  useEffect(() => {
+    carregar();
+    const canal = supabase
+      .channel('motas')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'motas' }, (p) => {
+        if (p.eventType === 'DELETE') setMotas((l) => l.filter((x) => x.id !== (p.old as Mota).id));
+        else {
+          const m = p.new as Mota;
+          setMotas((l) => (m.disponivel ? substituir(l, m) : l.filter((x) => x.id !== m.id)));
+        }
+      })
+      .subscribe();
+    // De minuto a minuto: recarrega e esconde motas "esquecidas".
+    const relogio = setInterval(() => {
+      setAgora(Date.now());
+      carregar();
+    }, 60000);
+    return () => {
+      clearInterval(relogio);
+      supabase.removeChannel(canal);
+    };
+  }, [carregar]);
+
+  return motas.filter(
+    (m) => m.lat != null && m.lng != null && agora - new Date(m.actualizado_em).getTime() < MOTA_EXPIRA_MS,
+  );
+}
+
+/**
+ * Pedidos de um utilizador (como comprador ou como motoqueiro), em tempo real.
+ * Devolve só os que ainda estão em curso, mais o último que terminou (para mostrar o resultado).
+ */
+export function usePedidos(campo: 'comprador_id' | 'mota_id', id: string | undefined) {
+  const [pedidos, setPedidos] = useState<Pedido[]>([]);
+
+  useEffect(() => {
+    if (!id) return;
+    const desde = new Date(Date.now() - 6 * 3600 * 1000).toISOString();
+    supabase
+      .from('pedidos')
+      .select('*')
+      .eq(campo, id)
+      .gte('criado_em', desde)
+      .order('criado_em', { ascending: false })
+      .then(({ data }) => data && setPedidos(data as Pedido[]));
+    const canal = supabase
+      .channel(`pedidos-${campo}-${id}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'pedidos', filter: `${campo}=eq.${id}` }, (p) => {
+        if (p.eventType === 'DELETE') return;
+        setPedidos((l) => substituir(l, p.new as Pedido).sort((a, b) => b.criado_em.localeCompare(a.criado_em)));
+      })
+      .subscribe();
+    return () => {
+      supabase.removeChannel(canal);
+    };
+  }, [campo, id]);
+
+  return pedidos;
+}
+
+/** Nome e telefone da outra pessoa de um pedido. */
+export function usePerfilBasico(id: string | undefined) {
+  const [perfil, setPerfil] = useState<{ nome: string; telefone: string | null } | null>(null);
+  useEffect(() => {
+    if (!id) {
+      setPerfil(null);
+      return;
+    }
+    supabase
+      .from('perfis')
+      .select('nome, telefone')
+      .eq('id', id)
+      .maybeSingle()
+      .then(({ data }) => setPerfil(data));
+  }, [id]);
+  return perfil;
+}

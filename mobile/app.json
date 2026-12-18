@@ -1,0 +1,48 @@
+{
+  "expo": {
+    "name": "Tem Gás",
+    "slug": "tem-gas",
+    "scheme": "temgas",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "ao.temgas.app"
+    },
+    "android": {
+      "package": "ao.temgas.app",
+      "adaptiveIcon": {
+        "backgroundColor": "#C2410C",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "plugins": [
+      "expo-router",
+      "expo-image",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "O Tem Gás usa a tua localização para mostrar o gás mais perto de ti e para o motoqueiro te encontrar."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Para escolheres a foto da frente da tua loja.",
+          "cameraPermission": "Para tirares a foto da frente da tua loja."
+        }
+      ],
+      [
+        "react-native-maps",
+        {
+          "androidGoogleMapsApiKey": "COLOCA_AQUI_A_CHAVE_GOOGLE_MAPS"
+        }
+      ]
+    ]
+  }
+}

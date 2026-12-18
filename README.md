@@ -1,0 +1,55 @@
+# Tem Gás
+
+App para encontrar gás de cozinha (botijas) em Angola:
+
+- **Comprador**: vê no mapa as lojas e as motas de 3 rodas que **têm gás** (verde) ou que **já acabaram** (vermelho). Toca numa loja com gás e a **rota até lá** aparece logo. Pode pedir gás a uma mota e acompanhá-la no mapa até chegar.
+- **Motoqueiro**: fica "Disponível" e aparece no mapa. Recebe pedidos e **aceita ou recusa**. Ao aceitar, vê a rota até ao cliente. Ao entregar, o stock da mota desce sozinho.
+- **Vendedor (loja/depósito)**: regista a loja com **foto da frente** e localização. Actualiza o número de botijas de 6 kg e 12 kg, e o mapa mostra "Tem gás" ou "Acabou" automaticamente.
+
+## Estrutura
+
+```
+mobile/      App (Expo / React Native, TypeScript): Android e iPhone
+  src/app/        rotas (Expo Router)
+  src/screens/    ecrãs: Entrar, CriarPerfil, Comprador, Motoqueiro, Vendedor
+  src/components/ botões, pinos do mapa, campos
+  src/lib/        Supabase, sessão, dados em tempo real, localização, rotas
+supabase/
+  schema.sql      base de dados, regras de segurança, tempo real e fotos
+```
+
+## Como pôr a funcionar
+
+### 1. Supabase (base de dados, login e fotos), gratuito para começar
+1. Cria uma conta e um projecto em supabase.com.
+2. Em **SQL Editor**, cola o conteúdo de `supabase/schema.sql` e carrega em **Run**.
+3. Em **Authentication › Sign In / Providers › Phone**, activa o login por telefone e liga um fornecedor de SMS (Twilio, MessageBird, Vonage…).
+   Para testar sem gastar SMS, adiciona **números de teste** (ex.: `244923000000` com o código `123456`).
+4. Em **Project Settings › API**, copia o *Project URL* e a *anon key*.
+
+### 2. Chave do Google Maps (para o mapa no Android)
+1. Na Google Cloud Console, cria uma chave com **Maps SDK for Android** activo.
+2. Em `mobile/app.json`, troca `COLOCA_AQUI_A_CHAVE_GOOGLE_MAPS` pela chave.
+
+### 3. Correr a app
+```bash
+cd mobile
+cp .env.example .env      # e preenche com os dados do Supabase
+npm install
+npx expo run:android      # instala no telemóvel ligado por USB ou no emulador
+```
+> O mapa usa código nativo, por isso é preciso uma *development build* (`npx expo run:android` ou EAS Build); a app Expo Go não basta.
+
+Para gerar o ficheiro de instalação (APK/AAB) para a Play Store: `npx eas build -p android`.
+
+## Como funcionam as rotas
+As rotas pelas ruas vêm dos servidores públicos do OpenStreetMap (OSRM), em `src/lib/rota.ts`.
+Servem para testes. Com muitos utilizadores, é preciso um servidor OSRM próprio ou a Google Directions API.
+Se não houver internet, a app desenha uma linha recta com o tempo estimado.
+
+## Próximos passos
+- Notificações push: aviso de "chegou gás" e de novo pedido com a app fechada (Expo Notifications + Supabase Edge Function). A tabela `avisos` já guarda quem quer ser avisado.
+- Localização do motoqueiro com a app em segundo plano.
+- Avaliações de lojas e motoqueiros.
+- Pagamento (Multicaixa Express / Unitel Money).
+- Confirmação de quem é vendedor (para evitar lojas falsas).
