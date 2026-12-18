@@ -5,6 +5,7 @@ import { useSessao } from '../lib/sessao';
 import { OPCOES_PAPEL } from '../lib/papeis';
 import type { Papel } from '../lib/tipos';
 import { Aviso, Botao, cores } from './ui';
+import { estadoAtualizacao, versaoActual } from '../lib/atualizacoes';
 
 /**
  * Menu "Mudar de perfil": trocar entre comprador, vendedor e motoqueiro, ou sair da conta.
@@ -82,6 +83,11 @@ export function MenuPerfil({ aparencia = 'icone', corIcone = cores.cinza }: { ap
             }}
           />
           <Botao titulo="Fechar" variante="contorno" onPress={() => setAberto(false)} />
+          <Text style={s.versao}>
+            {versaoActual()}
+            {'\n'}
+            {estadoAtualizacao}
+          </Text>
         </View>
       </Modal>
     </>
@@ -111,5 +117,6 @@ const s = StyleSheet.create({
     padding: 14,
   },
   opcaoActual: { borderColor: cores.laranja, borderWidth: 2, backgroundColor: '#FFF7F2' },
+  versao: { fontSize: 11, color: cores.cinza, textAlign: 'center' },
   opcaoTitulo: { fontSize: 16, fontWeight: '700', color: cores.tinta },
 });
