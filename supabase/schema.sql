@@ -190,5 +190,7 @@ insert into storage.buckets (id, name, public) values ('fotos-lojas', 'fotos-loj
 
 create policy "enviar foto da minha loja" on storage.objects for insert to authenticated
   with check (bucket_id = 'fotos-lojas' and (storage.foldername(name))[1] = auth.uid()::text);
+create policy "ver as minhas fotos" on storage.objects for select to authenticated
+  using (bucket_id = 'fotos-lojas' and (storage.foldername(name))[1] = auth.uid()::text);
 create policy "trocar foto da minha loja" on storage.objects for update to authenticated
   using (bucket_id = 'fotos-lojas' and (storage.foldername(name))[1] = auth.uid()::text);

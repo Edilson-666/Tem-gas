@@ -31,7 +31,7 @@ async function escolherEEnviarFoto(dono: string, origem: 'camera' | 'galeria'): 
   const bytes = await (await fetch(ficheiro.uri)).arrayBuffer();
   const tipo = ficheiro.mimeType ?? 'image/jpeg';
   const caminho = `${dono}/${Date.now()}.${tipo.split('/')[1] ?? 'jpg'}`;
-  const { error } = await supabase.storage.from('fotos-lojas').upload(caminho, bytes, { contentType: tipo, upsert: true });
+  const { error } = await supabase.storage.from('fotos-lojas').upload(caminho, bytes, { contentType: tipo });
   if (error) {
     Alert.alert('Erro', `Não foi possível enviar a foto: ${error.message}`);
     return null;
