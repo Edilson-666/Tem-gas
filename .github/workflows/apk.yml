@@ -59,25 +59,36 @@ jobs:
         working-directory: mobile
         run: npx expo prebuild --platform android --no-install
 
-      - name: Construir APK
+      # Um APK por tipo de processador: cada um fica muito mais leve do que um APK "universal".
+      - name: Construir APK (telemóveis recentes, 64 bits)
         working-directory: mobile/android
-        run: ./gradlew assembleRelease --no-daemon
+        run: |
+          ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a
+          cp app/build/outputs/apk/release/app-release.apk ../../tem-gas.apk
+
+      - name: Construir APK (telemóveis antigos, 32 bits)
+        working-directory: mobile/android
+        run: |
+          ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=armeabi-v7a
+          cp app/build/outputs/apk/release/app-release.apk ../../tem-gas-32bits.apk
 
       - name: Guardar APK
         uses: actions/upload-artifact@v4
         with:
           name: tem-gas-apk
-          path: mobile/android/app/build/outputs/apk/release/app-release.apk
+          path: |
+            tem-gas.apk
+            tem-gas-32bits.apk
 
       - name: Publicar em Releases ("APK de teste")
         if: steps.segredos.outputs.completo == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp mobile/android/app/build/outputs/apk/release/app-release.apk tem-gas.apk
+          ls -lh tem-gas*.apk
           gh release delete apk-teste --yes --cleanup-tag || true
-          gh release create apk-teste tem-gas.apk \
+          gh release create apk-teste tem-gas.apk tem-gas-32bits.apk \
             --prerelease \
             --target "$GITHUB_SHA" \
             --title "APK de teste" \
-            --notes "Versão de teste da app Tem Gás, construída a partir de $GITHUB_REF_NAME ($GITHUB_SHA). Descarrega o ficheiro tem-gas.apk e instala no telemóvel Android."
+            --notes "Versão de teste da app Tem Gás ($GITHUB_REF_NAME, $GITHUB_SHA). Descarrega tem-gas.apk (quase todos os telemóveis). Só se esse não instalar, usa tem-gas-32bits.apk (telemóveis antigos)."
