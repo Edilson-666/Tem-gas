@@ -7,8 +7,13 @@ on:
   workflow_dispatch:
   push:
     branches: [main, claude/magical-dijkstra-ksgr72]
+    # Só quando muda a parte "nativa" (bibliotecas, configuração da app).
+    # As outras alterações chegam aos telemóveis pela atualização automática (atualizacao.yml).
     paths:
-      - 'mobile/**'
+      - 'mobile/package.json'
+      - 'mobile/package-lock.json'
+      - 'mobile/app.json'
+      - 'mobile/eas.json'
       - '.github/workflows/apk.yml'
 
 permissions:

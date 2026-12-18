@@ -39,6 +39,21 @@
       ],
       "@maplibre/maplibre-react-native",
       "expo-web-browser"
-    ]
+    ],
+    "owner": "edilson666",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/98130459-e207-4f6d-9694-7dfc2595a55d",
+      "requestHeaders": {
+        "expo-channel-name": "production"
+      }
+    },
+    "extra": {
+      "eas": {
+        "projectId": "98130459-e207-4f6d-9694-7dfc2595a55d"
+      }
+    }
   }
 }

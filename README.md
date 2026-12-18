@@ -53,6 +53,14 @@ Para gerar o ficheiro de instalação (APK/AAB) para a Play Store: `npx eas buil
 3. Em **Releases › APK de teste**, descarrega `tem-gas.apk` no telemóvel e instala.
    (O Android pede para permitir "instalar apps desconhecidas" do navegador.)
 
+## Atualizações automáticas (sem reinstalar)
+- Alterações no código da app (`mobile/src`, `mobile/assets`) são enviadas pelo GitHub para o **Expo Updates**
+  (`.github/workflows/atualizacao.yml`). A app descarrega a versão nova sozinha ao abrir.
+- Precisa do segredo `EXPO_TOKEN` no GitHub (expo.dev › Account settings › Access tokens).
+- Quando mudam bibliotecas ou a configuração (`package.json`, `app.json`), é construído um **APK novo**
+  (`apk.yml`) e é preciso instalá-lo. Nesses casos, aumentar `version` em `app.json`: só telemóveis com a
+  mesma versão recebem as atualizações.
+
 ## Como funcionam as rotas
 As rotas pelas ruas vêm dos servidores públicos do OpenStreetMap (OSRM), em `src/lib/rota.ts`.
 Servem para testes. Com muitos utilizadores, é preciso um servidor OSRM próprio ou a Google Directions API.

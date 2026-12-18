@@ -1,0 +1,64 @@
+# Envia as alterações da app para os telemóveis sem reinstalar (Expo Updates).
+# A app descarrega a versão nova sozinha quando é aberta.
+# Precisa do segredo EXPO_TOKEN (expo.dev › Account settings › Access tokens).
+name: Atualização automática da app
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, claude/magical-dijkstra-ksgr72]
+    paths:
+      - 'mobile/src/**'
+      - 'mobile/assets/**'
+      - '.github/workflows/atualizacao.yml'
+
+concurrency:
+  group: atualizacao-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  atualizar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+      EXPO_PUBLIC_SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+    steps:
+      - name: Verificar segredos
+        id: segredos
+        run: |
+          if [ -z "$EXPO_TOKEN" ] || [ -z "$EXPO_PUBLIC_SUPABASE_URL" ] || [ -z "$EXPO_PUBLIC_SUPABASE_ANON_KEY" ]; then
+            echo "::warning::Faltam segredos (EXPO_TOKEN, SUPABASE_URL ou SUPABASE_ANON_KEY). Atualização não enviada."
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v4
+        if: steps.segredos.outputs.ok == 'true'
+
+      - uses: actions/setup-node@v4
+        if: steps.segredos.outputs.ok == 'true'
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+
+      - name: Instalar dependências
+        if: steps.segredos.outputs.ok == 'true'
+        working-directory: mobile
+        run: npm ci
+
+      - name: Enviar atualização
+        if: steps.segredos.outputs.ok == 'true'
+        working-directory: mobile
+        env:
+          MENSAGEM: ${{ github.event.head_commit.message || 'Atualização manual' }}
+        run: |
+          npx --yes eas-cli@latest update \
+            --channel production \
+            --environment production \
+            --platform android \
+            --message "$(echo "$MENSAGEM" | head -n 1)" \
+            --non-interactive
