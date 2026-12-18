@@ -5,7 +5,7 @@ import { Image } from 'expo-image';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { supabase } from '../lib/supabase';
 import { useSessao } from '../lib/sessao';
-import { useLojas, useMotasDisponiveis, usePedidos, usePerfilBasico } from '../lib/dados';
+import { useLojas, useMotasDisponiveis, useNotas, usePedidos, usePerfilBasico } from '../lib/dados';
 import { LUANDA, useLocalizacao } from '../lib/localizacao';
 import { calcularRota, type Rota } from '../lib/rota';
 import { distanciaMetros, formatarDistancia, formatarDuracao, formatarPreco, haQuantoTempo } from '../lib/formatar';
@@ -13,6 +13,7 @@ import { temGas, type Coordenada, type Loja, type Mota, type Tamanho } from '../
 import { Pino } from '../components/Pino';
 import { Mapa, type MapaRef } from '../components/Mapa';
 import { MenuPerfil } from '../components/MenuPerfil';
+import { EscolherEstrelas, NotaResumo, SeloVerificada } from '../components/Estrelas';
 import { Aviso, Botao, Etiqueta, cores } from '../components/ui';
 
 type Filtro = 'todos' | 'gas' | 'motas';
@@ -27,6 +28,7 @@ export default function Comprador() {
   const lojas = useLojas();
   const motas = useMotasDisponiveis();
   const pedidos = usePedidos('comprador_id', meuId);
+  const notas = useNotas();
   const mapa = useRef<MapaRef>(null);
 
   const [filtro, setFiltro] = useState<Filtro>('todos');
@@ -35,6 +37,8 @@ export default function Comprador() {
   const [tamanho, setTamanho] = useState<Tamanho>('12kg');
   const [aPedir, setAPedir] = useState(false);
   const [avisos, setAvisos] = useState<Set<string>>(new Set());
+  const [minhaNotaLoja, setMinhaNotaLoja] = useState(0);
+  const [notaMota, setNotaMota] = useState<number | null>(null);
 
   // Pedido em curso (o mais recente pendente/aceite) ou que acabou de terminar
   const pedido = pedidos[0];
@@ -49,6 +53,33 @@ export default function Comprador() {
       .eq('comprador_id', meuId)
       .then(({ data }) => data && setAvisos(new Set(data.map((a) => a.loja_id as string))));
   }, [meuId]);
+
+  // A minha avaliação da loja aberta
+  const lojaAberta = seleccionado && lojas.some((l) => l.id === seleccionado) ? seleccionado : null;
+  useEffect(() => {
+    setMinhaNotaLoja(0);
+    if (!meuId || !lojaAberta) return;
+    supabase
+      .from('avaliacoes')
+      .select('estrelas')
+      .eq('autor_id', meuId)
+      .eq('loja_id', lojaAberta)
+      .maybeSingle()
+      .then(({ data }) => data && setMinhaNotaLoja(data.estrelas));
+  }, [meuId, lojaAberta]);
+
+  // Já avaliei o motoqueiro do último pedido entregue?
+  const pedidoEntregue = pedido?.estado === 'entregue' ? pedido : null;
+  useEffect(() => {
+    setNotaMota(null);
+    if (!pedidoEntregue) return;
+    supabase
+      .from('avaliacoes')
+      .select('estrelas')
+      .eq('pedido_id', pedidoEntregue.id)
+      .maybeSingle()
+      .then(({ data }) => setNotaMota(data?.estrelas ?? 0));
+  }, [pedidoEntregue?.id]);
 
   // Lista única de lojas e motas, ordenada pela distância
   const itens: Item[] = useMemo(() => {
@@ -121,6 +152,25 @@ export default function Comprador() {
     await supabase.from('pedidos').update({ estado }).eq('id', pedidoActivo.id);
   }
 
+  async function avaliarLoja(lojaId: string, estrelas: number) {
+    if (!meuId) return;
+    const antes = minhaNotaLoja;
+    setMinhaNotaLoja(estrelas);
+    const { error } = await supabase
+      .from('avaliacoes')
+      .upsert({ autor_id: meuId, loja_id: lojaId, estrelas }, { onConflict: 'autor_id,loja_id' });
+    if (error) setMinhaNotaLoja(antes);
+  }
+
+  async function avaliarMota(estrelas: number) {
+    if (!meuId || !pedidoEntregue) return;
+    setNotaMota(estrelas);
+    const { error } = await supabase
+      .from('avaliacoes')
+      .insert({ autor_id: meuId, mota_id: pedidoEntregue.mota_id, pedido_id: pedidoEntregue.id, estrelas });
+    if (error) setNotaMota(0);
+  }
+
   async function avisarMe(lojaId: string) {
     if (!meuId) return;
     await supabase.from('avisos').upsert({ comprador_id: meuId, loja_id: lojaId });
@@ -175,7 +225,16 @@ export default function Comprador() {
             id: i.id,
             pos: i.pos,
             onPress: () => setSeleccionado(i.id),
-            conteudo: <Pino tipo={i.tipo} temGas={temGas(i.dados)} seleccionado={i.id === seleccionado} />,
+            ancora: 'bottom' as const,
+            conteudo: (
+              <Pino
+                tipo={i.tipo}
+                temGas={temGas(i.dados)}
+                seleccionado={i.id === seleccionado}
+                verificada={i.dados.verificada}
+                forma="mapa"
+              />
+            ),
           }))}
         />
       </View>
@@ -211,7 +270,23 @@ export default function Comprador() {
               </View>
             </View>
           )}
-          {!pedidoActivo && pedido?.estado === 'entregue' && <Aviso tipo="sucesso">Gás entregue. Obrigado!</Aviso>}
+          {!pedidoActivo && pedidoEntregue && (
+            <View style={s.cartao}>
+              <Aviso tipo="sucesso">Gás entregue. Obrigado!</Aviso>
+              {notaMota === 0 && (
+                <>
+                  <Text style={s.itemNome}>Como foi o motoqueiro?</Text>
+                  <EscolherEstrelas valor={0} onEscolher={avaliarMota} />
+                </>
+              )}
+              {notaMota != null && notaMota > 0 && (
+                <View style={[s.linha, { justifyContent: 'flex-start', gap: 8 }]}>
+                  <Text style={s.cinza}>A tua avaliação:</Text>
+                  <EscolherEstrelas valor={notaMota} onEscolher={() => {}} desactivado />
+                </View>
+              )}
+            </View>
+          )}
           {!pedidoActivo && pedido?.estado === 'recusado' && (
             <Aviso tipo="erro">O motoqueiro não pôde aceitar. Escolhe outra mota ou loja.</Aviso>
           )}
@@ -226,13 +301,21 @@ export default function Comprador() {
               {visiveis.length === 0 && <Text style={s.cinza}>Ainda não há vendedores nesta zona.</Text>}
               {visiveis.map((i) => (
                 <Pressable key={i.id} accessibilityRole="button" onPress={() => setSeleccionado(i.id)} style={s.itemLista}>
-                  <Pino tipo={i.tipo} temGas={temGas(i.dados)} />
-                  <View style={{ flex: 1 }}>
-                    <Text style={s.itemNome}>{i.nome}</Text>
-                    <Text style={s.cinza}>
-                      {i.tipo === 'loja' ? 'Loja' : 'Mota'}
-                      {i.distancia != null ? ` · ${formatarDistancia(i.distancia)}` : ''}
-                    </Text>
+                  <Pino tipo={i.tipo} temGas={temGas(i.dados)} verificada={i.dados.verificada} />
+                  <View style={{ flex: 1, gap: 2 }}>
+                    <View style={[s.linha, { justifyContent: 'flex-start', gap: 6 }]}>
+                      <Text style={s.itemNome}>{i.nome}</Text>
+                      {i.dados.verificada && (
+                        <MaterialCommunityIcons name="check-decagram" size={16} color={cores.azul} accessibilityLabel="Verificada" />
+                      )}
+                    </View>
+                    <View style={[s.linha, { justifyContent: 'flex-start', gap: 6 }]}>
+                      <Text style={s.cinza}>
+                        {i.tipo === 'loja' ? 'Loja' : 'Mota'}
+                        {i.distancia != null ? ` · ${formatarDistancia(i.distancia)}` : ''} ·
+                      </Text>
+                      <NotaResumo nota={notas.get(i.id)} />
+                    </View>
                   </View>
                   <Etiqueta temGas={temGas(i.dados)} />
                 </Pressable>
@@ -259,6 +342,10 @@ export default function Comprador() {
                     {item.distancia != null ? ` · ${formatarDistancia(item.distancia)}` : ''} · actualizado{' '}
                     {haQuantoTempo(item.dados.actualizado_em)}
                   </Text>
+                  <View style={[s.linha, { justifyContent: 'flex-start', gap: 12, marginTop: 4 }]}>
+                    <NotaResumo nota={notas.get(item.id)} tamanho={14} />
+                    {item.dados.verificada && <SeloVerificada />}
+                  </View>
                 </View>
                 <Etiqueta temGas={temGas(item.dados)} />
               </View>
@@ -325,6 +412,12 @@ export default function Comprador() {
                   )}
                 </>
               )}
+              {item.tipo === 'loja' && item.dados.dono_id !== meuId && (
+                <View style={s.cartao}>
+                  <Text style={s.itemNome}>{minhaNotaLoja ? 'A tua avaliação' : 'Já compraste aqui? Avalia a loja'}</Text>
+                  <EscolherEstrelas valor={minhaNotaLoja} onEscolher={(n) => avaliarLoja(item.id, n)} />
+                </View>
+              )}
             </>
           )}
         </ScrollView>
@@ -357,5 +450,6 @@ const s = StyleSheet.create({
   itemNome: { fontSize: 15, fontWeight: '600', color: cores.tinta },
   voltar: { width: 44, height: 44, borderRadius: 12, borderWidth: 1, borderColor: '#D5D0C6', alignItems: 'center', justifyContent: 'center' },
   foto: { width: '100%', height: 160, borderRadius: 12, backgroundColor: cores.linha },
+  cartao: { borderWidth: 1, borderColor: cores.linha, borderRadius: 14, padding: 14, gap: 8 },
   tamanho: { flex: 1, borderWidth: 1, borderColor: cores.linha, borderRadius: 12, padding: 12, gap: 4 },
 });

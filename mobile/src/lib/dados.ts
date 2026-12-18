@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { supabase } from './supabase';
-import type { Loja, Mota, Pedido } from './tipos';
+import type { Loja, Mota, Nota, Pedido } from './tipos';
 
 // Uma mota que não manda a posição há mais de 10 minutos deixa de aparecer
 // (por exemplo, o motoqueiro fechou a app sem ficar offline).
@@ -124,4 +124,29 @@ export function usePerfilBasico(id: string | undefined) {
       .then(({ data }) => setPerfil(data));
   }, [id]);
   return perfil;
+}
+
+/** Médias de estrelas de todas as lojas e motoqueiros (id → nota), em tempo real. */
+export function useNotas() {
+  const [notas, setNotas] = useState<Map<string, Nota>>(new Map());
+
+  useEffect(() => {
+    const carregar = () =>
+      supabase
+        .from('notas')
+        .select('alvo_id, media, total')
+        .then(({ data }) => {
+          if (data) setNotas(new Map(data.map((n) => [n.alvo_id as string, { media: n.media, total: n.total }])));
+        });
+    carregar();
+    const canal = supabase
+      .channel('avaliacoes')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'avaliacoes' }, carregar)
+      .subscribe();
+    return () => {
+      supabase.removeChannel(canal);
+    };
+  }, []);
+
+  return notas;
 }

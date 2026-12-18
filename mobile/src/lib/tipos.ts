@@ -21,6 +21,7 @@ export interface Loja {
   stock_12kg: number;
   preco_6kg: number | null;
   preco_12kg: number | null;
+  verificada: boolean;
   actualizado_em: string;
 }
 
@@ -33,6 +34,7 @@ export interface Mota {
   stock_12kg: number;
   preco_6kg: number | null;
   preco_12kg: number | null;
+  verificada: boolean;
   actualizado_em: string;
 }
 
@@ -48,6 +50,12 @@ export interface Pedido {
   estado: EstadoPedido;
   criado_em: string;
   actualizado_em: string;
+}
+
+/** Média de estrelas de uma loja ou motoqueiro. */
+export interface Nota {
+  media: number;
+  total: number;
 }
 
 export interface Coordenada {

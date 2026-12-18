@@ -12,6 +12,8 @@ export interface Marcador {
   pos: Coordenada;
   onPress?: () => void;
   conteudo: ReactElement;
+  /** Que parte do desenho fica em cima do local: o centro (por omissão) ou a ponta de baixo (pinos). */
+  ancora?: 'center' | 'bottom';
 }
 
 export interface MapaRef {
@@ -50,7 +52,7 @@ export const Mapa = forwardRef<MapaRef, { centro: Coordenada; marcadores: Marcad
           </GeoJSONSource>
         )}
         {marcadores.map((m) => (
-          <Marker key={m.id} id={m.id} lngLat={lngLat(m.pos)} anchor="center" onPress={m.onPress}>
+          <Marker key={m.id} id={m.id} lngLat={lngLat(m.pos)} anchor={m.ancora ?? 'center'} onPress={m.onPress}>
             {m.conteudo}
           </Marker>
         ))}

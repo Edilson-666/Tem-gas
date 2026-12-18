@@ -11,6 +11,7 @@ import type { Mota, Pedido } from '../lib/tipos';
 import { Aviso, Botao, Contador, cores } from '../components/ui';
 import { CampoPreco } from '../components/CampoPreco';
 import { Mapa, type MapaRef } from '../components/Mapa';
+import { AMinhaReputacao } from '../components/Estrelas';
 import { MenuPerfil } from '../components/MenuPerfil';
 
 export default function Motoqueiro() {
@@ -195,6 +196,8 @@ export default function Motoqueiro() {
         )}
 
         {/* Stock e preços */}
+        {mota && <AMinhaReputacao alvoId={mota.id} verificada={mota.verificada} quem="mota" />}
+
         {mota && (
           <>
             <Text style={[s.titulo, { fontSize: 16 }]}>Botijas na mota</Text>

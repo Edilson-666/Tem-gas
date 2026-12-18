@@ -11,6 +11,7 @@ import { haQuantoTempo } from '../lib/formatar';
 import { temGas, type Loja } from '../lib/tipos';
 import { Aviso, Botao, Campo, Contador, Etiqueta, cores } from '../components/ui';
 import { CampoPreco } from '../components/CampoPreco';
+import { AMinhaReputacao } from '../components/Estrelas';
 import { MenuPerfil } from '../components/MenuPerfil';
 
 /** Tira ou escolhe uma foto e envia-a para o Storage. Devolve o endereço público. */
@@ -149,6 +150,8 @@ function PainelLoja(props: { loja: Loja; onMudou: (l: Loja) => void }) {
           </View>
           <MenuPerfil />
         </View>
+
+        <AMinhaReputacao alvoId={loja.id} verificada={loja.verificada} quem="loja" />
 
         <View style={[s.faixa, { backgroundColor: tem ? cores.verde : cores.vermelho }]}>
           <Text style={{ color: '#FFFFFF', fontWeight: '600' }}>Os clientes vêem no mapa:</Text>
