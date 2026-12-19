@@ -58,15 +58,32 @@ export default function Motoqueiro() {
   // Enviar a posição enquanto disponível (e de 2 em 2 minutos, mesmo parado, para não sumir do mapa)
   const ultimaPosicao = useRef(posicao);
   ultimaPosicao.current = posicao;
+  const [ultimoEnvio, setUltimoEnvio] = useState<{ em: number; erro: string | null } | null>(null);
   useEffect(() => {
     if (!disponivel || !posicao || !meuId) return;
-    supabase.from('motas').update({ lat: posicao.latitude, lng: posicao.longitude }).eq('id', meuId).then();
+    supabase
+      .from('motas')
+      .update({ lat: posicao.latitude, lng: posicao.longitude })
+      .eq('id', meuId)
+      .then(({ error }) => setUltimoEnvio({ em: Date.now(), erro: error?.message ?? null }));
   }, [disponivel, posicao, meuId]);
+  // Relógio para o texto "posição enviada há X s"
+  const [, setTique] = useState(0);
+  useEffect(() => {
+    if (!disponivel) return;
+    const t = setInterval(() => setTique((n) => n + 1), 5000);
+    return () => clearInterval(t);
+  }, [disponivel]);
   useEffect(() => {
     if (!disponivel || !meuId) return;
     const t = setInterval(() => {
       const p = ultimaPosicao.current;
-      if (p) supabase.from('motas').update({ lat: p.latitude, lng: p.longitude }).eq('id', meuId).then();
+      if (p)
+        supabase
+          .from('motas')
+          .update({ lat: p.latitude, lng: p.longitude })
+          .eq('id', meuId)
+          .then(({ error }) => setUltimoEnvio({ em: Date.now(), erro: error?.message ?? null }));
     }, 120000);
     return () => clearInterval(t);
   }, [disponivel, meuId]);
@@ -177,8 +194,11 @@ export default function Motoqueiro() {
           </>
         )}
 
+        {disponivel && (
+          <EstadoNoMapa posicao={!!posicao} erroLocalizacao={erroLocalizacao} envio={ultimoEnvio} oculta={!!mota?.oculta} />
+        )}
         {disponivel && !actual && (
-          <Aviso tipo="info">Estás no mapa. Quando alguém pedir gás, o pedido aparece aqui.</Aviso>
+          <Text style={s.cinza}>Quando alguém pedir gás, o pedido aparece aqui. Deixa a app aberta enquanto estás disponível.</Text>
         )}
 
         {actual?.estado === 'pendente' && (
@@ -255,6 +275,32 @@ export default function Motoqueiro() {
         )}
       </ScrollView>
     </View>
+  );
+}
+
+/** Diz ao motoqueiro se está mesmo visível no mapa, e porquê se não estiver. */
+function EstadoNoMapa(props: {
+  posicao: boolean;
+  erroLocalizacao: string | null;
+  envio: { em: number; erro: string | null } | null;
+  oculta: boolean;
+}) {
+  if (props.oculta)
+    return <Aviso tipo="erro">A tua mota foi escondida do mapa depois de várias denúncias. Fala com a equipa Tem Gás.</Aviso>;
+  if (props.erroLocalizacao || !props.posicao)
+    return (
+      <Aviso tipo="erro">
+        Não estás no mapa: o telemóvel ainda não deu a tua localização.{' '}
+        {props.erroLocalizacao ?? 'Liga a localização (GPS) e dá licença à app.'}
+      </Aviso>
+    );
+  if (!props.envio) return <Aviso tipo="espera">A enviar a tua posição…</Aviso>;
+  if (props.envio.erro) return <Aviso tipo="erro">Não foi possível enviar a posição: {props.envio.erro}</Aviso>;
+  const seg = Math.round((Date.now() - props.envio.em) / 1000);
+  return (
+    <Aviso tipo="sucesso">
+      Estás visível no mapa · posição enviada há {seg < 60 ? `${seg} s` : `${Math.round(seg / 60)} min`}
+    </Aviso>
   );
 }
 
