@@ -14,6 +14,7 @@ import { Mapa, type MapaRef } from '../components/Mapa';
 import { MenuPerfil } from '../components/MenuPerfil';
 import { Cabecalho } from '../components/Tema';
 import { EscolherEstrelas, NotaResumo, SeloVerificada } from '../components/Estrelas';
+import { Denunciar } from '../components/Denunciar';
 import { Aviso, Botao, Etiqueta, cores } from '../components/ui';
 
 type Filtro = 'todos' | 'gas' | 'motas';
@@ -39,6 +40,8 @@ export default function Comprador() {
   const [avisos, setAvisos] = useState<Set<string>>(new Set());
   const [minhaNotaLoja, setMinhaNotaLoja] = useState(0);
   const [notaMota, setNotaMota] = useState<number | null>(null);
+  const [erroPedido, setErroPedido] = useState<string | null>(null);
+  const [codigoEntrega, setCodigoEntrega] = useState<string | null>(null);
 
   // Pedido em curso (o mais recente pendente/aceite) ou que acabou de terminar
   const pedido = pedidos[0];
@@ -81,19 +84,32 @@ export default function Comprador() {
       .then(({ data }) => setNotaMota(data?.estrelas ?? 0));
   }, [pedidoEntregue?.id]);
 
+  // Código de entrega do pedido aceite (só o comprador o vê)
+  const pedidoAceite = pedidoActivo?.estado === 'aceite' ? pedidoActivo : null;
+  useEffect(() => {
+    setCodigoEntrega(null);
+    if (!pedidoAceite) return;
+    supabase
+      .from('codigos_entrega')
+      .select('codigo')
+      .eq('pedido_id', pedidoAceite.id)
+      .maybeSingle()
+      .then(({ data }) => setCodigoEntrega(data?.codigo ?? null));
+  }, [pedidoAceite?.id]);
+
   // Lista única de lojas e motas, ordenada pela distância
   const itens: Item[] = useMemo(() => {
     const dist = (p: Coordenada) => (posicao ? distanciaMetros(posicao, p) : null);
-    const ls: Item[] = lojas.map((l) => {
+    const ls: Item[] = lojas.filter((l) => !l.oculta || l.dono_id === meuId).map((l) => {
       const pos = { latitude: l.lat, longitude: l.lng };
       return { tipo: 'loja', id: l.id, nome: l.nome, pos, dados: l, distancia: dist(pos) };
     });
-    const ms: Item[] = motas.map((m) => {
+    const ms: Item[] = motas.filter((m) => !m.oculta).map((m) => {
       const pos = { latitude: m.lat as number, longitude: m.lng as number };
       return { tipo: 'mota', id: m.id, nome: 'Mota de gás', pos, dados: m, distancia: dist(pos) };
     });
     return [...ls, ...ms].sort((a, b) => (a.distancia ?? 0) - (b.distancia ?? 0));
-  }, [lojas, motas, posicao]);
+  }, [lojas, motas, posicao, meuId]);
 
   const visiveis = itens.filter(
     (i) => filtro === 'todos' || (filtro === 'gas' && temGas(i.dados)) || (filtro === 'motas' && i.tipo === 'mota'),
@@ -136,7 +152,8 @@ export default function Comprador() {
   async function pedirMota(mota: Mota) {
     if (!meuId || !posicao) return;
     setAPedir(true);
-    await supabase.from('pedidos').insert({
+    setErroPedido(null);
+    const { error } = await supabase.from('pedidos').insert({
       comprador_id: meuId,
       mota_id: mota.id,
       tamanho,
@@ -145,9 +162,10 @@ export default function Comprador() {
       lng: posicao.longitude,
     });
     setAPedir(false);
+    if (error) setErroPedido(error.message);
   }
 
-  async function mudarEstado(estado: 'cancelado') {
+  async function mudarEstado(estado: 'cancelado' | 'entregue') {
     if (!pedidoActivo) return;
     await supabase.from('pedidos').update({ estado }).eq('id', pedidoActivo.id);
   }
@@ -252,10 +270,23 @@ export default function Comprador() {
                   Pedido enviado ({pedidoActivo.tamanho}). À espera que {motoqueiro?.nome ?? 'o motoqueiro'} aceite…
                 </Aviso>
               ) : (
-                <Aviso tipo="info">
-                  {motoqueiro?.nome ?? 'O motoqueiro'} aceitou! Está a caminho
-                  {rota ? `, chega em ~${formatarDuracao(rota.segundos)}` : ''}. Segue a linha azul no mapa.
-                </Aviso>
+                <>
+                  <Aviso tipo="info">
+                    {motoqueiro?.nome ?? 'O motoqueiro'} aceitou! Está a caminho
+                    {rota ? `, chega em ~${formatarDuracao(rota.segundos)}` : ''}. Segue a linha azul no mapa.
+                  </Aviso>
+                  {codigoEntrega && (
+                    <View style={s.codigo}>
+                      <Text style={s.codigoRotulo}>O teu código de entrega</Text>
+                      <Text style={s.codigoNumero} accessibilityLabel={`Código ${codigoEntrega.split('').join(' ')}`}>
+                        {codigoEntrega.split('').join(' ')}
+                      </Text>
+                      <Text style={s.codigoTexto}>
+                        Diz este código ao motoqueiro só quando tiveres a botija na mão. Paga só nessa altura.
+                      </Text>
+                    </View>
+                  )}
+                </>
               )}
               <View style={[s.linha, { gap: 10 }]}>
                 {pedidoActivo.estado === 'aceite' && motoqueiro?.telefone && (
@@ -268,6 +299,9 @@ export default function Comprador() {
                 )}
                 <Botao titulo="Cancelar pedido" variante="perigo" estilo={{ flex: 1 }} onPress={() => mudarEstado('cancelado')} />
               </View>
+              {pedidoActivo.estado === 'aceite' && (
+                <Botao titulo="Recebi o gás" variante="verde" onPress={() => mudarEstado('entregue')} />
+              )}
             </View>
           )}
           {!pedidoActivo && pedidoEntregue && (
@@ -394,6 +428,10 @@ export default function Comprador() {
                     : 'A calcular o caminho…'}
                 </Aviso>
               )}
+              {(item.tipo === 'mota' || temGas(item.dados)) && (
+                <Aviso tipo="espera">Paga só quando receberes a botija. Nunca pagues adiantado nem envies dinheiro antes.</Aviso>
+              )}
+              {erroPedido && item.tipo === 'mota' && <Aviso tipo="erro">{erroPedido}</Aviso>}
               {item.tipo === 'mota' && temGas(item.dados) && !pedidoActivo && (
                 <Botao
                   titulo={`Pedir botija de ${tamanho.replace('kg', ' kg')}`}
@@ -417,6 +455,13 @@ export default function Comprador() {
                   <Text style={s.itemNome}>{minhaNotaLoja ? 'A tua avaliação' : 'Já compraste aqui? Avalia a loja'}</Text>
                   <EscolherEstrelas valor={minhaNotaLoja} onEscolher={(n) => avaliarLoja(item.id, n)} />
                 </View>
+              )}
+              {meuId && (item.tipo === 'loja' ? item.dados.dono_id !== meuId : item.id !== meuId) && (
+                <Denunciar
+                  alvo={item.tipo === 'loja' ? { loja_id: item.id } : { mota_id: item.id }}
+                  nome={item.nome}
+                  autorId={meuId}
+                />
               )}
             </>
           )}
@@ -459,6 +504,10 @@ const s = StyleSheet.create({
   itemNome: { fontSize: 15, fontWeight: '600', color: cores.tinta },
   voltar: { width: 44, height: 44, borderRadius: 12, borderWidth: 1, borderColor: '#D5D0C6', alignItems: 'center', justifyContent: 'center' },
   foto: { width: '100%', height: 160, borderRadius: 12, backgroundColor: cores.linha },
+  codigo: { backgroundColor: '#FFFFFF', borderWidth: 2, borderColor: cores.laranja, borderRadius: 16, padding: 14, alignItems: 'center', gap: 4 },
+  codigoRotulo: { fontSize: 13, fontWeight: '700', color: cores.laranjaEscuro, textTransform: 'uppercase', letterSpacing: 0.5 },
+  codigoNumero: { fontSize: 40, fontWeight: '800', color: cores.tinta, letterSpacing: 6 },
+  codigoTexto: { fontSize: 13, lineHeight: 18, color: cores.cinza, textAlign: 'center' },
   cartao: { borderWidth: 1, borderColor: cores.linha, borderRadius: 14, padding: 14, gap: 8 },
   tamanho: { flex: 1, borderWidth: 1, borderColor: cores.linha, borderRadius: 12, padding: 12, gap: 4 },
 });

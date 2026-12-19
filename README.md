@@ -71,6 +71,15 @@ O servidor avisa: o motoqueiro quando chega um pedido; o comprador quando o pedi
 
 O menu "Mudar de perfil" mostra no fundo se as notificações estão ativas neste telemóvel.
 
+## Proteção contra golpes
+
+Corre `supabase/seguranca.sql` uma vez no SQL Editor.
+
+- **Código de entrega:** cada pedido tem um código de 4 números que só o comprador vê. O motoqueiro só marca "entregue" com esse código (5 tentativas); em alternativa, o comprador toca em "Recebi o gás".
+- **Denúncias:** com 3 denúncias de pessoas diferentes, a loja ou mota fica escondida (`oculta = true`). Para rever: Table Editor › `denuncias`; para voltar a mostrar: `oculta = false` na loja/mota.
+- **Limites:** 1 pedido em curso de cada vez; contas com menos de 3 dias fazem até 3 pedidos por dia.
+- **Foto da loja** só pela câmara, tirada na hora.
+
 ## Como funcionam as rotas
 As rotas pelas ruas vêm dos servidores públicos do OpenStreetMap (OSRM), em `src/lib/rota.ts`.
 Servem para testes. Com muitos utilizadores, é preciso um servidor OSRM próprio ou a Google Directions API.

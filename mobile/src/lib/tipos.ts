@@ -22,6 +22,7 @@ export interface Loja {
   preco_6kg: number | null;
   preco_12kg: number | null;
   verificada: boolean;
+  oculta?: boolean;
   actualizado_em: string;
 }
 
@@ -35,6 +36,7 @@ export interface Mota {
   preco_6kg: number | null;
   preco_12kg: number | null;
   verificada: boolean;
+  oculta?: boolean;
   actualizado_em: string;
 }
 

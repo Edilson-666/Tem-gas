@@ -7,7 +7,7 @@ import { LUANDA, useLocalizacao } from '../lib/localizacao';
 import { calcularRota, type Rota } from '../lib/rota';
 import { distanciaMetros, formatarDistancia, formatarDuracao } from '../lib/formatar';
 import type { Mota, Pedido } from '../lib/tipos';
-import { Aviso, Botao, Contador, cores } from '../components/ui';
+import { Aviso, Botao, Campo, Contador, cores } from '../components/ui';
 import { CampoPreco } from '../components/CampoPreco';
 import { Mapa, type MapaRef } from '../components/Mapa';
 import { AMinhaReputacao } from '../components/Estrelas';
@@ -90,14 +90,37 @@ export default function Motoqueiro() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [chaveRota]);
 
-  async function mudarEstado(p: Pedido, estado: 'aceite' | 'recusado' | 'entregue') {
+  async function mudarEstado(p: Pedido, estado: 'aceite' | 'recusado') {
     await supabase.from('pedidos').update({ estado }).eq('id', p.id);
-    if (estado === 'entregue') {
-      // o stock desce na base de dados; recarregamos para ver o novo valor
-      const { data } = await supabase.from('motas').select('*').eq('id', p.mota_id).single();
-      if (data) setMota(data as Mota);
-    }
   }
+
+  // Entrega: só com o código que o cliente diz (ou o cliente confirma "Recebi o gás" na app)
+  const [codigo, setCodigo] = useState('');
+  const [aConfirmar, setAConfirmar] = useState(false);
+  const [erroCodigo, setErroCodigo] = useState<string | null>(null);
+  async function confirmarEntrega(p: Pedido) {
+    setErroCodigo(null);
+    setAConfirmar(true);
+    const { data, error } = await supabase.rpc('confirmar_entrega', { p_pedido: p.id, p_codigo: codigo.trim() });
+    setAConfirmar(false);
+    if (error) setErroCodigo(`Não foi possível confirmar: ${error.message}`);
+    else if (data === 'errado') setErroCodigo('Código errado. Pede ao cliente para ver o código na app dele.');
+    else if (data === 'bloqueado')
+      setErroCodigo('Demasiadas tentativas erradas. O cliente tem de tocar em "Recebi o gás" na app dele.');
+    else setCodigo('');
+  }
+
+  // Quando um pedido termina (por mim ou pelo cliente), o stock desce: recarregar a mota
+  const idAceite = aceite?.id;
+  useEffect(() => {
+    if (idAceite || !meuId) return;
+    supabase
+      .from('motas')
+      .select('*')
+      .eq('id', meuId)
+      .single()
+      .then(({ data }) => data && setMota(data as Mota));
+  }, [idAceite, meuId]);
 
   const distancia = posicao && posCliente ? distanciaMetros(posicao, posCliente) : null;
 
@@ -191,8 +214,24 @@ export default function Motoqueiro() {
                   onPress={() => Linking.openURL(`tel:${cliente.telefone}`)}
                 />
               )}
-              <Botao titulo="Entregue" variante="verde" estilo={{ flex: 1 }} onPress={() => mudarEstado(actual, 'entregue')} />
             </View>
+            <Campo
+              rotulo="Código de entrega do cliente"
+              placeholder="4 números"
+              keyboardType="number-pad"
+              maxLength={4}
+              value={codigo}
+              onChangeText={setCodigo}
+            />
+            <Text style={s.cinza}>Entrega a botija, recebe o pagamento e pede ao cliente o código que aparece na app dele.</Text>
+            {erroCodigo && <Aviso tipo="erro">{erroCodigo}</Aviso>}
+            <Botao
+              titulo="Confirmar entrega"
+              variante="verde"
+              onPress={() => confirmarEntrega(actual)}
+              carregando={aConfirmar}
+              desactivado={codigo.trim().length !== 4}
+            />
           </View>
         )}
 

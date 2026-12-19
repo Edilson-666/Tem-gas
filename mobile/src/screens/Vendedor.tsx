@@ -216,9 +216,15 @@ function SeleccionarFoto(props: { dono: string; foto: string | null; onFoto: (ur
           <Text style={s.cinza}>Ainda sem foto</Text>
         </View>
       )}
+      <Text style={s.cinza}>A foto é tirada na hora, com a câmara, para os clientes saberem que a loja é verdadeira.</Text>
       <View style={[s.linha, { gap: 10 }]}>
-        <Botao titulo="Tirar foto" variante="escuro" estilo={{ flex: 1 }} carregando={aEnviar} onPress={() => escolher('camera')} />
-        <Botao titulo="Da galeria" variante="contorno" estilo={{ flex: 1 }} desactivado={aEnviar} onPress={() => escolher('galeria')} />
+        <Botao
+          titulo={props.foto ? 'Tirar outra foto' : 'Tirar foto da loja'}
+          variante="escuro"
+          estilo={{ flex: 1 }}
+          carregando={aEnviar}
+          onPress={() => escolher('camera')}
+        />
       </View>
     </View>
   );
