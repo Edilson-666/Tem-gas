@@ -8,8 +8,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { supabase } from '../lib/supabase';
 import { useSessao } from '../lib/sessao';
 import { useLocalizacao } from '../lib/localizacao';
-import { haQuantoTempo } from '../lib/formatar';
-import { temGas, type Loja } from '../lib/tipos';
+import { formatarPreco, haQuantoTempo } from '../lib/formatar';
+import { usePerfilBasico, useReservas } from '../lib/dados';
+import { reservaActiva, temGas, type Loja, type Reserva } from '../lib/tipos';
 import { Aviso, Botao, Campo, Contador, Etiqueta, cores } from '../components/ui';
 import { CampoPreco } from '../components/CampoPreco';
 import { AMinhaReputacao } from '../components/Estrelas';
@@ -159,6 +160,8 @@ function PainelLoja(props: { loja: Loja; onMudou: (l: Loja) => void }) {
       </Cabecalho>
       <ScrollView contentContainerStyle={[s.conteudo, { paddingBottom: insets.bottom + 24 }]}>
 
+        <ClientesTemGas loja={loja} />
+
         <AMinhaReputacao alvoId={loja.id} verificada={loja.verificada} quem="loja" />
 
         <View style={[s.faixa, { backgroundColor: tem ? cores.verde : cores.vermelho }]}>
@@ -179,6 +182,19 @@ function PainelLoja(props: { loja: Loja; onMudou: (l: Loja) => void }) {
           <View style={{ flex: 1 }}>
             <CampoPreco rotulo="Preço 12 kg (Kz)" valor={loja.preco_12kg} onGuardar={(v) => actualizar({ preco_12kg: v })} />
           </View>
+        </View>
+
+        <View style={[s.cartao, { padding: 14, gap: 8 }]}>
+          <Text style={{ fontSize: 16, fontWeight: '700', color: cores.tinta }}>🎁 Bónus Tem Gás</Text>
+          <Text style={s.cinza}>
+            Um desconto por botija para quem reserva na app com "Vou buscar". Aparece no mapa e atrai mais clientes. Deixa
+            vazio para não dar bónus.
+          </Text>
+          <CampoPreco
+            rotulo="Desconto por botija (Kz)"
+            valor={loja.desconto_kz ? loja.desconto_kz : null}
+            onGuardar={(v) => actualizar({ desconto_kz: Math.min(Math.max(v ?? 0, 0), 5000) })}
+          />
         </View>
 
         <Text style={s.rotulo}>Como os clientes te vêem</Text>
@@ -233,7 +249,113 @@ function SeleccionarFoto(props: { dono: string; foto: string | null; onFoto: (ur
   );
 }
 
+/* ------------------------------------------------------------------ */
+
+/** Clientes que vêm pelo Tem Gás: confirmar o código no balcão, quem vem a caminho e o contador. */
+function ClientesTemGas({ loja }: { loja: Loja }) {
+  const reservas = useReservas('loja_id', loja.id);
+  const activas = reservas.filter(reservaActiva);
+  const [codigo, setCodigo] = useState('');
+  const [aConfirmar, setAConfirmar] = useState(false);
+  const [resultado, setResultado] = useState<{ tipo: 'sucesso' | 'erro'; texto: string } | null>(null);
+  const [contagem, setContagem] = useState<{ mes: number; total: number } | null>(null);
+  const levantadas = reservas.filter((r) => r.estado === 'levantada').length;
+
+  // Contador: clientes que levantaram botija pelo Tem Gás (este mês e desde sempre)
+  useEffect(() => {
+    const inicioMes = new Date();
+    inicioMes.setDate(1);
+    inicioMes.setHours(0, 0, 0, 0);
+    const base = () =>
+      supabase.from('reservas').select('id', { count: 'exact', head: true }).eq('loja_id', loja.id).eq('estado', 'levantada');
+    Promise.all([base().gte('levantada_em', inicioMes.toISOString()), base()]).then(([m, t]) =>
+      setContagem({ mes: m.count ?? 0, total: t.count ?? 0 }),
+    );
+  }, [loja.id, levantadas]);
+
+  async function confirmar() {
+    setResultado(null);
+    setAConfirmar(true);
+    const { data, error } = await supabase.rpc('confirmar_levantamento', { p_codigo: codigo.trim() });
+    setAConfirmar(false);
+    if (error) return setResultado({ tipo: 'erro', texto: `Não foi possível confirmar: ${error.message}` });
+    const r = data as { resultado: string; nome?: string; tamanho?: string; quantidade?: number; desconto_kz?: number };
+    if (r.resultado === 'errado')
+      return setResultado({ tipo: 'erro', texto: 'Código errado ou reserva já expirada. Confirma o código no telemóvel do cliente.' });
+    if (r.resultado === 'bloqueado')
+      return setResultado({ tipo: 'erro', texto: 'Demasiados códigos errados. Espera um pouco e tenta outra vez.' });
+    setCodigo('');
+    const desconto = r.desconto_kz ? ` Dá ${formatarPreco(r.desconto_kz * (r.quantidade ?? 1))} de desconto (Bónus Tem Gás).` : '';
+    setResultado({
+      tipo: 'sucesso',
+      texto: `✅ ${r.nome ?? 'Cliente'} levou ${r.quantidade}× botija de ${r.tamanho?.replace('kg', ' kg')}. O stock já foi actualizado.${desconto}`,
+    });
+  }
+
+  return (
+    <View style={[s.cartao, { padding: 14, gap: 10 }]}>
+      <Text style={{ fontSize: 16, fontWeight: '700', color: cores.tinta }}>Clientes do Tem Gás</Text>
+      <View style={{ flexDirection: 'row', gap: 10 }}>
+        <View style={s.contador}>
+          <Text style={s.contadorNumero}>{contagem?.mes ?? '–'}</Text>
+          <Text style={s.cinza}>este mês</Text>
+        </View>
+        <View style={s.contador}>
+          <Text style={s.contadorNumero}>{contagem?.total ?? '–'}</Text>
+          <Text style={s.cinza}>no total</Text>
+        </View>
+      </View>
+
+      <Campo
+        rotulo="Código que o cliente mostra"
+        placeholder="4 números"
+        keyboardType="number-pad"
+        maxLength={4}
+        value={codigo}
+        onChangeText={setCodigo}
+      />
+      <Botao
+        titulo="Confirmar levantamento"
+        variante="verde"
+        onPress={confirmar}
+        carregando={aConfirmar}
+        desactivado={codigo.trim().length !== 4}
+      />
+      {resultado && <Aviso tipo={resultado.tipo}>{resultado.texto}</Aviso>}
+
+      <Text style={{ fontSize: 15, fontWeight: '700', color: cores.tinta, marginTop: 4 }}>
+        A caminho ({activas.length})
+      </Text>
+      {activas.length === 0 ? (
+        <Text style={s.cinza}>Quando alguém tocar em "Vou buscar" na tua loja, aparece aqui e recebes uma notificação.</Text>
+      ) : (
+        activas.map((r) => <ClienteACaminho key={r.id} reserva={r} />)
+      )}
+    </View>
+  );
+}
+
+function ClienteACaminho({ reserva }: { reserva: Reserva }) {
+  const cliente = usePerfilBasico(reserva.comprador_id);
+  const ate = new Date(reserva.expira_em).toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' });
+  return (
+    <View style={s.aCaminho}>
+      <MaterialCommunityIcons name="walk" size={22} color={cores.laranja} />
+      <View style={{ flex: 1 }}>
+        <Text style={{ fontSize: 15, fontWeight: '600', color: cores.tinta }}>{cliente?.nome ?? 'Cliente'}</Text>
+        <Text style={s.cinza}>
+          {reserva.quantidade}× {reserva.tamanho.replace('kg', ' kg')} · guardada até {ate}
+          {reserva.desconto_kz > 0 ? ` · bónus −${formatarPreco(reserva.desconto_kz)}` : ''}
+        </Text>
+      </View>
+    </View>
+  );
+}
+
 const s = StyleSheet.create({
+  contador: { flex: 1, backgroundColor: cores.laranjaClaro, borderRadius: 12, padding: 12, alignItems: 'center' },
+  contadorNumero: { fontSize: 28, fontWeight: '800', color: cores.laranjaEscuro },
+  aCaminho: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8, borderTopWidth: 1, borderColor: cores.linha },
   conteudo: { padding: 20, gap: 14, paddingBottom: 40 },
   linha: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   tituloGrande: { fontSize: 24, fontWeight: '800', color: cores.tinta },

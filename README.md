@@ -80,6 +80,15 @@ Corre `supabase/seguranca.sql` uma vez no SQL Editor.
 - **Limites:** 1 pedido em curso de cada vez; contas com menos de 3 dias fazem até 3 pedidos por dia.
 - **Foto da loja** só pela câmara, tirada na hora.
 
+## Reservas nas lojas ("Vou buscar") e Bónus Tem Gás
+
+Corre `supabase/reservas.sql` (depois de `seguranca.sql` e `notificacoes.sql`).
+
+- O comprador toca em **Vou buscar** numa loja com gás: a botija fica guardada 1 hora e recebe um código de 4 números.
+- No balcão, a loja escreve o código em **Confirmar levantamento**: o stock desce sozinho e o cliente conta como "Cliente do Tem Gás" (contador do mês e total).
+- **Bónus Tem Gás:** cada loja pode dar um desconto em Kz por botija a quem reserva pela app; aparece no mapa com 🎁.
+- Só quem levantou uma botija numa loja pode avaliá-la.
+
 ## Como funcionam as rotas
 As rotas pelas ruas vêm dos servidores públicos do OpenStreetMap (OSRM), em `src/lib/rota.ts`.
 Servem para testes. Com muitos utilizadores, é preciso um servidor OSRM próprio ou a Google Directions API.

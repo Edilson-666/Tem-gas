@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { supabase } from './supabase';
-import type { Loja, Mota, Nota, Pedido } from './tipos';
+import type { Loja, Mota, Nota, Pedido, Reserva } from './tipos';
 
 // Uma mota que não manda a posição há mais de 10 minutos deixa de aparecer
 // (por exemplo, o motoqueiro fechou a app sem ficar offline).
@@ -149,4 +149,37 @@ export function useNotas() {
   }, []);
 
   return notas;
+}
+
+/** Reservas "Vou buscar" de um comprador ou de uma loja (últimos 7 dias), em tempo real. */
+export function useReservas(campo: 'comprador_id' | 'loja_id', id: string | undefined) {
+  const [reservas, setReservas] = useState<Reserva[]>([]);
+  const [, setTique] = useState(0);
+
+  useEffect(() => {
+    if (!id) return;
+    const desde = new Date(Date.now() - 7 * 24 * 3600 * 1000).toISOString();
+    supabase
+      .from('reservas')
+      .select('*')
+      .eq(campo, id)
+      .gte('criado_em', desde)
+      .order('criado_em', { ascending: false })
+      .then(({ data }) => data && setReservas(data as Reserva[]));
+    const canal = supabase
+      .channel(`reservas-${campo}-${id}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'reservas', filter: `${campo}=eq.${id}` }, (p) => {
+        if (p.eventType === 'DELETE') return;
+        setReservas((l) => substituir(l, p.new as Reserva).sort((a, b) => b.criado_em.localeCompare(a.criado_em)));
+      })
+      .subscribe();
+    // De minuto a minuto, para as reservas expiradas saírem da lista
+    const relogio = setInterval(() => setTique((n) => n + 1), 60000);
+    return () => {
+      clearInterval(relogio);
+      supabase.removeChannel(canal);
+    };
+  }, [campo, id]);
+
+  return reservas;
 }

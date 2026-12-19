@@ -17,6 +17,8 @@ export interface Loja {
   lat: number;
   lng: number;
   foto_url: string | null;
+  /** Bónus Tem Gás: desconto em Kz por botija para quem reserva pela app (0 = sem bónus). */
+  desconto_kz?: number;
   stock_6kg: number;
   stock_12kg: number;
   preco_6kg: number | null;
@@ -53,6 +55,22 @@ export interface Pedido {
   criado_em: string;
   actualizado_em: string;
 }
+
+export interface Reserva {
+  id: string;
+  comprador_id: string;
+  loja_id: string;
+  tamanho: Tamanho;
+  quantidade: number;
+  desconto_kz: number;
+  estado: 'pendente' | 'levantada' | 'cancelada';
+  criado_em: string;
+  expira_em: string;
+  levantada_em: string | null;
+}
+
+/** Reserva à espera do cliente e ainda dentro da hora. */
+export const reservaActiva = (r: Reserva) => r.estado === 'pendente' && new Date(r.expira_em).getTime() > Date.now();
 
 /** Média de estrelas de uma loja ou motoqueiro. */
 export interface Nota {

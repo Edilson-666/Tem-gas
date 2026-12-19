@@ -5,11 +5,11 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { supabase } from '../lib/supabase';
 import { useSessao } from '../lib/sessao';
-import { useLojas, useMotasDisponiveis, useNotas, usePedidos, usePerfilBasico } from '../lib/dados';
+import { useLojas, useMotasDisponiveis, useNotas, usePedidos, usePerfilBasico, useReservas } from '../lib/dados';
 import { LUANDA, useLocalizacao } from '../lib/localizacao';
 import { calcularRota, type Rota } from '../lib/rota';
 import { distanciaMetros, formatarDistancia, formatarDuracao, formatarPreco, haQuantoTempo } from '../lib/formatar';
-import { temGas, type Coordenada, type Loja, type Mota, type Tamanho } from '../lib/tipos';
+import { reservaActiva, temGas, type Coordenada, type Loja, type Mota, type Tamanho } from '../lib/tipos';
 import { Pino } from '../components/Pino';
 import { Mapa, type MapaRef } from '../components/Mapa';
 import { MenuPerfil } from '../components/MenuPerfil';
@@ -31,6 +31,7 @@ export default function Comprador() {
   const motas = useMotasDisponiveis();
   const pedidos = usePedidos('comprador_id', meuId);
   const notas = useNotas();
+  const reservas = useReservas('comprador_id', meuId);
   const mapa = useRef<MapaRef>(null);
   const insets = useSafeAreaInsets();
 
@@ -44,6 +45,10 @@ export default function Comprador() {
   const [notaMota, setNotaMota] = useState<number | null>(null);
   const [erroPedido, setErroPedido] = useState<string | null>(null);
   const [codigoEntrega, setCodigoEntrega] = useState<string | null>(null);
+  const [codigoReserva, setCodigoReserva] = useState<string | null>(null);
+  const [aReservar, setAReservar] = useState(false);
+  const [erroReserva, setErroReserva] = useState<string | null>(null);
+  const [podeAvaliar, setPodeAvaliar] = useState(false);
 
   // Pedido em curso (o mais recente pendente/aceite) ou que acabou de terminar
   const pedido = pedidos[0];
@@ -63,7 +68,16 @@ export default function Comprador() {
   const lojaAberta = seleccionado && lojas.some((l) => l.id === seleccionado) ? seleccionado : null;
   useEffect(() => {
     setMinhaNotaLoja(0);
+    setPodeAvaliar(false);
     if (!meuId || !lojaAberta) return;
+    // Só avalia quem levantou lá uma botija pelo Tem Gás
+    supabase
+      .from('reservas')
+      .select('id', { count: 'exact', head: true })
+      .eq('comprador_id', meuId)
+      .eq('loja_id', lojaAberta)
+      .eq('estado', 'levantada')
+      .then(({ count }) => setPodeAvaliar((count ?? 0) > 0));
     supabase
       .from('avaliacoes')
       .select('estrelas')
@@ -71,7 +85,7 @@ export default function Comprador() {
       .eq('loja_id', lojaAberta)
       .maybeSingle()
       .then(({ data }) => data && setMinhaNotaLoja(data.estrelas));
-  }, [meuId, lojaAberta]);
+  }, [meuId, lojaAberta, reservas.filter((r) => r.estado === 'levantada').length]);
 
   // Já avaliei o motoqueiro do último pedido entregue?
   const pedidoEntregue = pedido?.estado === 'entregue' ? pedido : null;
@@ -98,6 +112,20 @@ export default function Comprador() {
       .maybeSingle()
       .then(({ data }) => setCodigoEntrega(data?.codigo ?? null));
   }, [pedidoAceite?.id]);
+
+  // Reserva "Vou buscar" activa e o seu código
+  const reserva = reservas.find(reservaActiva) ?? null;
+  const reservaTerminada = !reserva && reservas[0]?.estado === 'levantada' ? reservas[0] : null;
+  useEffect(() => {
+    setCodigoReserva(null);
+    if (!reserva) return;
+    supabase
+      .from('codigos_reserva')
+      .select('codigo')
+      .eq('reserva_id', reserva.id)
+      .maybeSingle()
+      .then(({ data }) => setCodigoReserva(data?.codigo ?? null));
+  }, [reserva?.id]);
 
   // Lista única de lojas e motas, ordenada pela distância
   const itens: Item[] = useMemo(() => {
@@ -191,6 +219,20 @@ export default function Comprador() {
     if (error) setNotaMota(0);
   }
 
+  async function vouBuscar(loja: Loja) {
+    if (!meuId) return;
+    setAReservar(true);
+    setErroReserva(null);
+    const { error } = await supabase.from('reservas').insert({ comprador_id: meuId, loja_id: loja.id, tamanho, quantidade: 1 });
+    setAReservar(false);
+    if (error) setErroReserva(error.message);
+  }
+
+  async function cancelarReserva() {
+    if (!reserva) return;
+    await supabase.from('reservas').update({ estado: 'cancelada' }).eq('id', reserva.id);
+  }
+
   async function avisarMe(lojaId: string) {
     if (!meuId) return;
     await supabase.from('avisos').upsert({ comprador_id: meuId, loja_id: lojaId });
@@ -263,6 +305,33 @@ export default function Comprador() {
       <View style={s.painel}>
         <ScrollView contentContainerStyle={{ padding: 20, gap: 12, paddingBottom: insets.bottom + 24 }}>
           {erroLocalizacao && <Aviso tipo="erro">{erroLocalizacao}</Aviso>}
+
+          {/* Reserva "Vou buscar" activa */}
+          {reserva && (
+            <View style={s.codigo}>
+              <Text style={s.codigoRotulo}>Reserva na {lojas.find((l) => l.id === reserva.loja_id)?.nome ?? 'loja'}</Text>
+              <Text style={s.codigoTexto}>
+                {reserva.quantidade}× botija de {reserva.tamanho.replace('kg', ' kg')} · guardada até{' '}
+                {new Date(reserva.expira_em).toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' })}
+              </Text>
+              <Text style={s.codigoNumero} accessibilityLabel={`Código ${codigoReserva?.split('').join(' ') ?? ''}`}>
+                {codigoReserva ? codigoReserva.split('').join(' ') : '· · · ·'}
+              </Text>
+              <Text style={s.codigoTexto}>Mostra este código no balcão da loja. Paga só quando levares a botija.</Text>
+              {reserva.desconto_kz > 0 && (
+                <Text style={s.bonusTexto}>🎁 Bónus Tem Gás: −{formatarPreco(reserva.desconto_kz)} por botija</Text>
+              )}
+              <View style={[s.linha, { gap: 10, alignSelf: 'stretch', marginTop: 6 }]}>
+                <Botao titulo="Ver caminho" variante="contorno" estilo={{ flex: 1 }} onPress={() => setSeleccionado(reserva.loja_id)} />
+                <Botao titulo="Cancelar" variante="perigo" estilo={{ flex: 1 }} onPress={cancelarReserva} />
+              </View>
+            </View>
+          )}
+          {reservaTerminada &&
+            reservaTerminada.levantada_em &&
+            Date.now() - new Date(reservaTerminada.levantada_em).getTime() < 3 * 3600 * 1000 && (
+              <Aviso tipo="sucesso">Botija levantada. Obrigado por comprares pelo Tem Gás! Abre a loja para a avaliares.</Aviso>
+            )}
 
           {/* Pedido à mota em curso */}
           {pedidoActivo && (
@@ -353,7 +422,12 @@ export default function Comprador() {
                       <NotaResumo nota={notas.get(i.id)} />
                     </View>
                   </View>
-                  <Etiqueta temGas={temGas(i.dados)} />
+                  <View style={{ alignItems: 'flex-end', gap: 4 }}>
+                    <Etiqueta temGas={temGas(i.dados)} />
+                    {i.tipo === 'loja' && (i.dados.desconto_kz ?? 0) > 0 && temGas(i.dados) && (
+                      <Text style={s.bonusChip}>🎁 −{formatarPreco(i.dados.desconto_kz ?? 0)}</Text>
+                    )}
+                  </View>
                 </Pressable>
               ))}
             </>
@@ -400,12 +474,12 @@ export default function Comprador() {
                 {(['6kg', '12kg'] as const).map((t) => {
                   const stock = t === '6kg' ? item.dados.stock_6kg : item.dados.stock_12kg;
                   const preco = t === '6kg' ? item.dados.preco_6kg : item.dados.preco_12kg;
-                  const escolhido = item.tipo === 'mota' && tamanho === t;
+                  const escolhido = tamanho === t && stock > 0;
                   return (
                     <Pressable
                       key={t}
-                      disabled={item.tipo !== 'mota' || stock === 0}
-                      accessibilityRole={item.tipo === 'mota' ? 'radio' : undefined}
+                      disabled={stock === 0}
+                      accessibilityRole="radio"
                       accessibilityState={{ selected: escolhido }}
                       onPress={() => setTamanho(t)}
                       style={[s.tamanho, escolhido && { borderColor: cores.laranja, borderWidth: 2 }]}
@@ -429,6 +503,29 @@ export default function Comprador() {
                     ? `Caminho no mapa · ${formatarDistancia(rota.metros)} · ${formatarDuracao(rota.segundos)} a pé${rota.aproximada ? ' (aproximado)' : ''}`
                     : 'A calcular o caminho…'}
                 </Aviso>
+              )}
+              {item.tipo === 'loja' && temGas(item.dados) && item.dados.dono_id !== meuId && (
+                <>
+                  {(item.dados.desconto_kz ?? 0) > 0 && (
+                    <View style={s.bonus}>
+                      <Text style={s.bonusTitulo}>🎁 Bónus Tem Gás: −{formatarPreco(item.dados.desconto_kz ?? 0)}</Text>
+                      <Text style={s.codigoTexto}>Desconto por botija se reservares aqui com "Vou buscar".</Text>
+                    </View>
+                  )}
+                  {erroReserva && <Aviso tipo="erro">{erroReserva}</Aviso>}
+                  {reserva?.loja_id === item.id ? (
+                    <Aviso tipo="sucesso">Tens uma botija guardada aqui. Mostra o código no balcão.</Aviso>
+                  ) : (
+                    !reserva && (
+                      <Botao
+                        titulo={`Vou buscar · botija de ${tamanho.replace('kg', ' kg')}`}
+                        onPress={() => vouBuscar(item.dados)}
+                        carregando={aReservar}
+                        desactivado={(tamanho === '6kg' ? item.dados.stock_6kg : item.dados.stock_12kg) === 0}
+                      />
+                    )
+                  )}
+                </>
               )}
               {(item.tipo === 'mota' || temGas(item.dados)) && (
                 <Aviso tipo="espera">Paga só quando receberes a botija. Nunca pagues adiantado nem envies dinheiro antes.</Aviso>
@@ -455,9 +552,12 @@ export default function Comprador() {
                   )}
                 </>
               )}
-              {item.tipo === 'loja' && item.dados.dono_id !== meuId && (
+              {item.tipo === 'loja' && item.dados.dono_id !== meuId && !podeAvaliar && (
+                <Text style={[s.cinza, { textAlign: 'center' }]}>Reserva e levanta aqui uma botija pelo Tem Gás para poderes avaliar a loja.</Text>
+              )}
+              {item.tipo === 'loja' && item.dados.dono_id !== meuId && podeAvaliar && (
                 <View style={s.cartao}>
-                  <Text style={s.itemNome}>{minhaNotaLoja ? 'A tua avaliação' : 'Já compraste aqui? Avalia a loja'}</Text>
+                  <Text style={s.itemNome}>{minhaNotaLoja ? 'A tua avaliação' : 'Como foi a compra? Avalia a loja'}</Text>
                   <EscolherEstrelas valor={minhaNotaLoja} onEscolher={(n) => avaliarLoja(item.id, n)} />
                 </View>
               )}
@@ -513,6 +613,10 @@ const s = StyleSheet.create({
   codigoRotulo: { fontSize: 13, fontWeight: '700', color: cores.laranjaEscuro, textTransform: 'uppercase', letterSpacing: 0.5 },
   codigoNumero: { fontSize: 40, fontWeight: '800', color: cores.tinta, letterSpacing: 6 },
   codigoTexto: { fontSize: 13, lineHeight: 18, color: cores.cinza, textAlign: 'center' },
+  bonus: { backgroundColor: '#FFF4E5', borderRadius: 14, padding: 12, borderWidth: 1, borderColor: '#F5C98B', gap: 2 },
+  bonusTitulo: { fontSize: 16, fontWeight: '800', color: '#7A3A06' },
+  bonusTexto: { fontSize: 14, fontWeight: '700', color: '#7A3A06' },
+  bonusChip: { fontSize: 12, fontWeight: '800', color: '#7A3A06', backgroundColor: '#FFF4E5', borderRadius: 10, paddingHorizontal: 8, paddingVertical: 2, overflow: 'hidden' },
   cartao: { borderWidth: 1, borderColor: cores.linha, borderRadius: 14, padding: 14, gap: 8 },
   tamanho: { flex: 1, borderWidth: 1, borderColor: cores.linha, borderRadius: 12, padding: 12, gap: 4 },
 });
