@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { supabase } from './supabase';
-import type { Loja, Mota, Nota, Pedido, Reserva } from './tipos';
+import type { LocalLoja, Loja, Mota, Nota, Pedido, Reserva } from './tipos';
 
 // Uma mota que não manda a posição há mais de 10 minutos deixa de aparecer
 // (por exemplo, o motoqueiro fechou a app sem ficar offline).
@@ -182,4 +182,28 @@ export function useReservas(campo: 'comprador_id' | 'loja_id', id: string | unde
   }, [campo, id]);
 
   return reservas;
+}
+
+/**
+ * Local exacto, referência e foto de uma loja. O servidor só os devolve ao dono
+ * e a quem tem lá uma reserva activa; para os outros fica null.
+ * `chave` força nova leitura (ex.: quando a reserva muda).
+ */
+export function useLocalLoja(lojaId: string | null | undefined, chave?: string | null) {
+  const [local, setLocal] = useState<LocalLoja | null>(null);
+  useEffect(() => {
+    setLocal(null);
+    if (!lojaId) return;
+    let cancelado = false;
+    supabase
+      .from('lojas_local')
+      .select('*')
+      .eq('loja_id', lojaId)
+      .maybeSingle()
+      .then(({ data }) => !cancelado && setLocal((data as LocalLoja | null) ?? null));
+    return () => {
+      cancelado = true;
+    };
+  }, [lojaId, chave]);
+  return [local, setLocal] as const;
 }

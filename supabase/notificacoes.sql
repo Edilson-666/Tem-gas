@@ -66,7 +66,7 @@ begin
   if old.stock_6kg + old.stock_12kg = 0 and new.stock_6kg + new.stock_12kg > 0 then
     for a in select comprador_id from avisos where loja_id = new.id loop
       perform enviar_push(a.comprador_id, new.nome || ' já tem gás! 🟢',
-        'Corre antes que acabe.' || coalesce(' ' || nullif(new.referencia, ''), ''));
+        'Abre o Tem Gás e reserva com "Vou buscar".');
     end loop;
     delete from avisos where loja_id = new.id;
   end if;

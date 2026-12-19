@@ -88,6 +88,7 @@ Corre `supabase/reservas.sql` (depois de `seguranca.sql` e `notificacoes.sql`).
 - No balcão, a loja escreve o código em **Confirmar levantamento**: o stock desce sozinho e o cliente conta como "Cliente do Tem Gás" (contador do mês e total).
 - **Bónus Tem Gás:** cada loja pode dar um desconto em Kz por botija a quem reserva pela app; aparece no mapa com 🎁.
 - Só quem levantou uma botija numa loja pode avaliá-la.
+- **Local escondido** (`supabase/local-escondido.sql`): no mapa só aparecem vendedores com gás, e as lojas mostram só uma zona aproximada (300–600 m). O local exacto, a referência e a foto (tabela `lojas_local`) só são lidos pelo dono e por quem tem lá uma reserva activa.
 
 ## Como funcionam as rotas
 As rotas pelas ruas vêm dos servidores públicos do OpenStreetMap (OSRM), em `src/lib/rota.ts`.

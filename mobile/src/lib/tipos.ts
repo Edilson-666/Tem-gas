@@ -13,10 +13,9 @@ export interface Loja {
   id: string;
   dono_id: string;
   nome: string;
-  referencia: string | null;
-  lat: number;
-  lng: number;
-  foto_url: string | null;
+  /** Zona aproximada (300–600 m ao lado); o local exacto está em LocalLoja. */
+  lat_aprox: number | null;
+  lng_aprox: number | null;
   /** Bónus Tem Gás: desconto em Kz por botija para quem reserva pela app (0 = sem bónus). */
   desconto_kz?: number;
   stock_6kg: number;
@@ -26,6 +25,15 @@ export interface Loja {
   verificada: boolean;
   oculta?: boolean;
   actualizado_em: string;
+}
+
+/** Local exacto, referência e foto: só o dono e quem reservou ("Vou buscar") os vêem. */
+export interface LocalLoja {
+  loja_id: string;
+  lat: number;
+  lng: number;
+  referencia: string | null;
+  foto_url: string | null;
 }
 
 export interface Mota {

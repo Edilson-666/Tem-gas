@@ -9,8 +9,8 @@ import { supabase } from '../lib/supabase';
 import { useSessao } from '../lib/sessao';
 import { useLocalizacao } from '../lib/localizacao';
 import { formatarPreco, haQuantoTempo } from '../lib/formatar';
-import { usePerfilBasico, useReservas } from '../lib/dados';
-import { reservaActiva, temGas, type Loja, type Reserva } from '../lib/tipos';
+import { useLocalLoja, usePerfilBasico, useReservas } from '../lib/dados';
+import { reservaActiva, temGas, type LocalLoja, type Loja, type Reserva } from '../lib/tipos';
 import { Aviso, Botao, Campo, Contador, Etiqueta, cores } from '../components/ui';
 import { CampoPreco } from '../components/CampoPreco';
 import { AMinhaReputacao } from '../components/Estrelas';
@@ -79,21 +79,22 @@ function RegistarLoja(props: { dono: string; onCriada: (l: Loja) => void }) {
   async function guardar() {
     if (!posicao) return;
     setAGuardar(true);
-    const { data, error } = await supabase
-      .from('lojas')
-      .insert({
-        dono_id: props.dono,
-        nome: nome.trim(),
-        referencia: referencia.trim() || null,
-        lat: posicao.latitude,
-        lng: posicao.longitude,
-        foto_url: foto,
-      })
-      .select()
-      .single();
+    const { data, error } = await supabase.from('lojas').insert({ dono_id: props.dono, nome: nome.trim() }).select().single();
+    if (error || !data) {
+      setAGuardar(false);
+      return Alert.alert('Erro', `Não foi possível registar a loja: ${error?.message ?? 'sem resposta'}`);
+    }
+    // O local exacto e a foto ficam à parte: os clientes só os vêem quando reservam
+    const { error: erroLocal } = await supabase.from('lojas_local').insert({
+      loja_id: data.id,
+      lat: posicao.latitude,
+      lng: posicao.longitude,
+      referencia: referencia.trim() || null,
+      foto_url: foto,
+    });
     setAGuardar(false);
-    if (error || !data) Alert.alert('Erro', `Não foi possível registar a loja: ${error?.message ?? 'sem resposta'}`);
-    else props.onCriada(data as Loja);
+    if (erroLocal) Alert.alert('Atenção', `A loja foi criada, mas o local não foi guardado: ${erroLocal.message}`);
+    props.onCriada(data as Loja);
   }
 
   const insets = useSafeAreaInsets();
@@ -133,6 +134,17 @@ function PainelLoja(props: { loja: Loja; onMudou: (l: Loja) => void }) {
   const { loja } = props;
   const { posicao } = useLocalizacao(60000);
   const tem = temGas(loja);
+  const [local, setLocal] = useLocalLoja(loja.id);
+
+  async function actualizarLocal(campos: Partial<LocalLoja>) {
+    const base = local ?? (posicao ? { loja_id: loja.id, lat: posicao.latitude, lng: posicao.longitude, referencia: null, foto_url: null } : null);
+    if (!base) return Alert.alert('Sem localização', 'Espera que o telemóvel encontre a localização e tenta outra vez.');
+    const novo = { ...base, ...campos, loja_id: loja.id };
+    setLocal(novo);
+    const { data, error } = await supabase.from('lojas_local').upsert(novo).select().single();
+    if (error) Alert.alert('Erro', `Não foi possível guardar: ${error.message}`);
+    else if (data) setLocal(data as LocalLoja);
+  }
 
   async function actualizar(campos: Partial<Loja>) {
     props.onMudou({ ...loja, ...campos });
@@ -144,7 +156,7 @@ function PainelLoja(props: { loja: Loja; onMudou: (l: Loja) => void }) {
     if (!posicao) return;
     Alert.alert('Mudar o local da loja?', 'A loja passa a aparecer no mapa onde estás agora.', [
       { text: 'Cancelar', style: 'cancel' },
-      { text: 'Mudar', onPress: () => actualizar({ lat: posicao.latitude, lng: posicao.longitude }) },
+      { text: 'Mudar', onPress: () => actualizarLocal({ lat: posicao.latitude, lng: posicao.longitude }) },
     ]);
   }
 
@@ -198,12 +210,17 @@ function PainelLoja(props: { loja: Loja; onMudou: (l: Loja) => void }) {
         </View>
 
         <Text style={s.rotulo}>Como os clientes te vêem</Text>
+        <Text style={s.cinza}>
+          No mapa, os clientes vêem só a zona aproximada da loja, o preço e o bónus. O local exacto, a referência e a foto
+          aparecem quando tocam em "Vou buscar". Assim sabes que vêm pelo Tem Gás.
+        </Text>
+        {!local && <Aviso tipo="erro">A loja ainda não tem local. Toca em "A loja está aqui" dentro da loja.</Aviso>}
         <View style={s.cartao}>
-          <SeleccionarFoto dono={loja.dono_id} foto={loja.foto_url} onFoto={(url) => actualizar({ foto_url: url })} />
+          <SeleccionarFoto dono={loja.dono_id} foto={local?.foto_url ?? null} onFoto={(url) => actualizarLocal({ foto_url: url })} />
           <View style={[s.linha, { padding: 4 }]}>
             <View style={{ flex: 1 }}>
               <Text style={{ fontSize: 15, fontWeight: '600', color: cores.tinta }}>{loja.nome}</Text>
-              {loja.referencia && <Text style={s.cinza}>{loja.referencia}</Text>}
+              {local?.referencia && <Text style={s.cinza}>{local.referencia}</Text>}
             </View>
             <Etiqueta temGas={tem} />
           </View>

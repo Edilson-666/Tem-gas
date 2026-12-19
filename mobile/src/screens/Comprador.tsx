@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { supabase } from '../lib/supabase';
 import { useSessao } from '../lib/sessao';
-import { useLojas, useMotasDisponiveis, useNotas, usePedidos, usePerfilBasico, useReservas } from '../lib/dados';
+import { useLocalLoja, useLojas, useMotasDisponiveis, useNotas, usePedidos, usePerfilBasico, useReservas } from '../lib/dados';
 import { LUANDA, useLocalizacao } from '../lib/localizacao';
 import { calcularRota, type Rota } from '../lib/rota';
 import { distanciaMetros, formatarDistancia, formatarDuracao, formatarPreco, haQuantoTempo } from '../lib/formatar';
@@ -18,10 +18,17 @@ import { EscolherEstrelas, NotaResumo, SeloVerificada } from '../components/Estr
 import { Denunciar } from '../components/Denunciar';
 import { Aviso, Botao, Etiqueta, cores } from '../components/ui';
 
-type Filtro = 'todos' | 'gas' | 'motas';
+type Filtro = 'todos' | 'lojas' | 'motas';
+/** aprox: só se conhece a zona da loja (o local exacto aparece depois de "Vou buscar"). */
 type Item =
-  | { tipo: 'loja'; id: string; nome: string; pos: Coordenada; dados: Loja; distancia: number | null }
-  | { tipo: 'mota'; id: string; nome: string; pos: Coordenada; dados: Mota; distancia: number | null };
+  | { tipo: 'loja'; id: string; nome: string; pos: Coordenada; dados: Loja; distancia: number | null; aprox: boolean }
+  | { tipo: 'mota'; id: string; nome: string; pos: Coordenada; dados: Mota; distancia: number | null; aprox: false };
+
+function abrirNoGoogleMaps(destino: Coordenada) {
+  Linking.openURL(
+    `https://www.google.com/maps/dir/?api=1&destination=${destino.latitude},${destino.longitude}&travelmode=walking`,
+  );
+}
 
 export default function Comprador() {
   const { sessao } = useSessao();
@@ -40,7 +47,6 @@ export default function Comprador() {
   const [rota, setRota] = useState<Rota | null>(null);
   const [tamanho, setTamanho] = useState<Tamanho>('12kg');
   const [aPedir, setAPedir] = useState(false);
-  const [avisos, setAvisos] = useState<Set<string>>(new Set());
   const [minhaNotaLoja, setMinhaNotaLoja] = useState(0);
   const [notaMota, setNotaMota] = useState<number | null>(null);
   const [erroPedido, setErroPedido] = useState<string | null>(null);
@@ -53,16 +59,6 @@ export default function Comprador() {
   // Pedido em curso (o mais recente pendente/aceite) ou que acabou de terminar
   const pedido = pedidos[0];
   const pedidoActivo = pedido && (pedido.estado === 'pendente' || pedido.estado === 'aceite') ? pedido : null;
-
-  // Os meus "avisar-me quando tiver gás"
-  useEffect(() => {
-    if (!meuId) return;
-    supabase
-      .from('avisos')
-      .select('loja_id')
-      .eq('comprador_id', meuId)
-      .then(({ data }) => data && setAvisos(new Set(data.map((a) => a.loja_id as string))));
-  }, [meuId]);
 
   // A minha avaliação da loja aberta
   const lojaAberta = seleccionado && lojas.some((l) => l.id === seleccionado) ? seleccionado : null;
@@ -127,22 +123,33 @@ export default function Comprador() {
       .then(({ data }) => setCodigoReserva(data?.codigo ?? null));
   }, [reserva?.id]);
 
-  // Lista única de lojas e motas, ordenada pela distância
+  // Local exacto da loja reservada (o servidor só o dá a quem reservou)
+  const [localReserva] = useLocalLoja(reserva?.loja_id, reserva?.id);
+  const posReserva = localReserva ? { latitude: localReserva.lat, longitude: localReserva.lng } : null;
+
+  // Lista única de lojas e motas com gás, ordenada pela distância.
+  // Lojas: só a zona aproximada, excepto a que reservei.
   const itens: Item[] = useMemo(() => {
     const dist = (p: Coordenada) => (posicao ? distanciaMetros(posicao, p) : null);
-    const ls: Item[] = lojas.filter((l) => !l.oculta || l.dono_id === meuId).map((l) => {
-      const pos = { latitude: l.lat, longitude: l.lng };
-      return { tipo: 'loja', id: l.id, nome: l.nome, pos, dados: l, distancia: dist(pos) };
-    });
-    const ms: Item[] = motas.filter((m) => !m.oculta).map((m) => {
-      const pos = { latitude: m.lat as number, longitude: m.lng as number };
-      return { tipo: 'mota', id: m.id, nome: m.id === meuId ? 'A tua mota' : 'Mota de gás', pos, dados: m, distancia: dist(pos) };
-    });
+    const ls: Item[] = lojas
+      .filter((l) => l.lat_aprox != null && l.lng_aprox != null)
+      .filter((l) => l.id === reserva?.loja_id || l.dono_id === meuId || (!l.oculta && temGas(l)))
+      .map((l) => {
+        const exacto = l.id === reserva?.loja_id && posReserva;
+        const pos = exacto ? posReserva : { latitude: l.lat_aprox as number, longitude: l.lng_aprox as number };
+        return { tipo: 'loja', id: l.id, nome: l.nome, pos, dados: l, distancia: dist(pos), aprox: !exacto };
+      });
+    const ms: Item[] = motas
+      .filter((m) => m.id === meuId || (!m.oculta && temGas(m)))
+      .map((m) => {
+        const pos = { latitude: m.lat as number, longitude: m.lng as number };
+        return { tipo: 'mota', id: m.id, nome: m.id === meuId ? 'A tua mota' : 'Mota de gás', pos, dados: m, distancia: dist(pos), aprox: false };
+      });
     return [...ls, ...ms].sort((a, b) => (a.distancia ?? 0) - (b.distancia ?? 0));
-  }, [lojas, motas, posicao, meuId]);
+  }, [lojas, motas, posicao, meuId, reserva?.loja_id, posReserva?.latitude, posReserva?.longitude]);
 
   const visiveis = itens.filter(
-    (i) => filtro === 'todos' || (filtro === 'gas' && temGas(i.dados)) || (filtro === 'motas' && i.tipo === 'mota'),
+    (i) => filtro === 'todos' || (filtro === 'lojas' && i.tipo === 'loja') || (filtro === 'motas' && i.tipo === 'mota'),
   );
   const item = itens.find((i) => i.id === seleccionado) ?? null;
   const motaDoPedido = pedidoActivo ? motas.find((m) => m.id === pedidoActivo.mota_id) : undefined;
@@ -153,8 +160,8 @@ export default function Comprador() {
   const chaveRota =
     pedidoActivo?.estado === 'aceite' && posMota
       ? `mota:${posMota.latitude.toFixed(3)},${posMota.longitude.toFixed(3)}`
-      : item?.tipo === 'loja' && temGas(item.dados)
-        ? `loja:${item.id}`
+      : posReserva
+        ? `loja:${reserva?.id}`
         : null;
 
   useEffect(() => {
@@ -166,7 +173,7 @@ export default function Comprador() {
     const [de, para, modo] =
       chaveRota.startsWith('mota:') && posMota
         ? [posMota, posicao, 'mota' as const]
-        : [posicao, (item as Item).pos, 'a-pe' as const];
+        : [posicao, posReserva as Coordenada, 'a-pe' as const];
     calcularRota(de, para, modo).then((r) => {
       if (cancelado) return;
       setRota(r);
@@ -233,12 +240,6 @@ export default function Comprador() {
     await supabase.from('reservas').update({ estado: 'cancelada' }).eq('id', reserva.id);
   }
 
-  async function avisarMe(lojaId: string) {
-    if (!meuId) return;
-    await supabase.from('avisos').upsert({ comprador_id: meuId, loja_id: lojaId });
-    setAvisos((a) => new Set(a).add(lojaId));
-  }
-
 
   return (
     <View style={{ flex: 1, backgroundColor: cores.fundo }}>
@@ -257,7 +258,7 @@ export default function Comprador() {
           {(
             [
               ['todos', 'Todos'],
-              ['gas', 'Com gás'],
+              ['lojas', 'Lojas'],
               ['motas', 'Motas'],
             ] as const
           ).map(([id, rotulo]) => {
@@ -287,8 +288,12 @@ export default function Comprador() {
             id: i.id,
             pos: i.pos,
             onPress: () => setSeleccionado(i.id),
-            ancora: 'bottom' as const,
-            conteudo: (
+            ancora: i.aprox ? ('center' as const) : ('bottom' as const),
+            conteudo: i.aprox ? (
+              <View style={[s.zona, i.id === seleccionado && s.zonaSeleccionada]}>
+                <Pino tipo="loja" temGas verificada={i.dados.verificada} seleccionado={i.id === seleccionado} />
+              </View>
+            ) : (
               <Pino
                 tipo={i.tipo}
                 temGas={temGas(i.dados)}
@@ -321,8 +326,34 @@ export default function Comprador() {
               {reserva.desconto_kz > 0 && (
                 <Text style={s.bonusTexto}>🎁 Bónus Tem Gás: −{formatarPreco(reserva.desconto_kz)} por botija</Text>
               )}
+              {localReserva?.foto_url && (
+                <Image
+                  source={{ uri: localReserva.foto_url }}
+                  style={[s.foto, { marginTop: 8 }]}
+                  contentFit="cover"
+                  accessibilityLabel="Foto da frente da loja"
+                />
+              )}
+              {localReserva?.referencia && (
+                <Text style={[s.itemNome, { textAlign: 'center' }]}>📍 {localReserva.referencia}</Text>
+              )}
+              <Text style={s.codigoTexto}>
+                {!localReserva
+                  ? 'A carregar o local da loja…'
+                  : rota
+                    ? `Caminho no mapa (linha azul) · ${formatarDistancia(rota.metros)} · ${formatarDuracao(rota.segundos)} a pé${rota.aproximada ? ' (aproximado)' : ''}`
+                    : 'A calcular o caminho…'}
+              </Text>
+              {posReserva && (
+                <Botao
+                  titulo="Abrir caminho no Google Maps"
+                  variante="contorno"
+                  estilo={{ alignSelf: 'stretch', marginTop: 6 }}
+                  onPress={() => abrirNoGoogleMaps(posReserva)}
+                />
+              )}
               <View style={[s.linha, { gap: 10, alignSelf: 'stretch', marginTop: 6 }]}>
-                <Botao titulo="Ver caminho" variante="contorno" estilo={{ flex: 1 }} onPress={() => setSeleccionado(reserva.loja_id)} />
+                <Botao titulo="Ver loja" variante="contorno" estilo={{ flex: 1 }} onPress={() => setSeleccionado(reserva.loja_id)} />
                 <Botao titulo="Cancelar" variante="perigo" estilo={{ flex: 1 }} onPress={cancelarReserva} />
               </View>
             </View>
@@ -401,9 +432,9 @@ export default function Comprador() {
             <>
               <View style={s.linha}>
                 <Text style={s.titulo}>Perto de ti</Text>
-                <Text style={s.cinza}>{visiveis.filter((i) => temGas(i.dados)).length} com gás</Text>
+                <Text style={s.cinza}>{visiveis.filter((i) => temGas(i.dados)).length} com gás agora</Text>
               </View>
-              {visiveis.length === 0 && <Text style={s.cinza}>Ainda não há vendedores nesta zona.</Text>}
+              {visiveis.length === 0 && <Text style={s.cinza}>Ninguém com gás nesta zona neste momento.</Text>}
               {visiveis.map((i) => (
                 <Pressable key={i.id} accessibilityRole="button" onPress={() => setSeleccionado(i.id)} style={s.itemLista}>
                   <Pino tipo={i.tipo} temGas={temGas(i.dados)} verificada={i.dados.verificada} />
@@ -417,7 +448,7 @@ export default function Comprador() {
                     <View style={[s.linha, { justifyContent: 'flex-start', gap: 6 }]}>
                       <Text style={s.cinza}>
                         {i.tipo === 'loja' ? 'Loja' : 'Mota'}
-                        {i.distancia != null ? ` · ${formatarDistancia(i.distancia)}` : ''} ·
+                        {i.distancia != null ? ` · ${i.aprox ? '~' : ''}${formatarDistancia(i.distancia)}` : ''} ·
                       </Text>
                       <NotaResumo nota={notas.get(i.id)} />
                     </View>
@@ -449,7 +480,7 @@ export default function Comprador() {
                   <Text style={s.titulo}>{item.nome}</Text>
                   <Text style={s.cinza}>
                     {item.tipo === 'loja' ? 'Loja' : 'Mota'}
-                    {item.distancia != null ? ` · ${formatarDistancia(item.distancia)}` : ''} · actualizado{' '}
+                    {item.distancia != null ? ` · ${item.aprox ? '~' : ''}${formatarDistancia(item.distancia)}` : ''} · actualizado{' '}
                     {haQuantoTempo(item.dados.actualizado_em)}
                   </Text>
                   <View style={[s.linha, { justifyContent: 'flex-start', gap: 12, marginTop: 4 }]}>
@@ -460,15 +491,17 @@ export default function Comprador() {
                 <Etiqueta temGas={temGas(item.dados)} />
               </View>
 
-              {item.tipo === 'loja' && item.dados.foto_url && (
-                <Image
-                  source={{ uri: item.dados.foto_url }}
-                  style={s.foto}
-                  contentFit="cover"
-                  accessibilityLabel={`Foto da frente de ${item.nome}`}
-                />
+              {item.tipo === 'loja' && item.aprox && item.dados.dono_id !== meuId && (
+                <View style={s.zonaAviso}>
+                  <MaterialCommunityIcons name="map-marker-question-outline" size={22} color={cores.laranjaEscuro} />
+                  <Text style={[s.codigoTexto, { flex: 1, textAlign: 'left', color: cores.laranjaEscuro }]}>
+                    No mapa vês só a zona da loja. O local exacto, a foto e o caminho aparecem quando tocares em "Vou buscar".
+                  </Text>
+                </View>
               )}
-              {item.tipo === 'loja' && item.dados.referencia && <Text style={s.cinza}>Referência: {item.dados.referencia}</Text>}
+              {item.tipo === 'loja' && item.dados.dono_id === meuId && (
+                <Aviso tipo="info">É a tua loja: os clientes vêem só a zona aproximada até reservarem.</Aviso>
+              )}
 
               <View style={[s.linha, { gap: 10 }]}>
                 {(['6kg', '12kg'] as const).map((t) => {
@@ -497,13 +530,6 @@ export default function Comprador() {
               </View>
 
               {/* Acções */}
-              {item.tipo === 'loja' && temGas(item.dados) && (
-                <Aviso tipo="info">
-                  {rota
-                    ? `Caminho no mapa · ${formatarDistancia(rota.metros)} · ${formatarDuracao(rota.segundos)} a pé${rota.aproximada ? ' (aproximado)' : ''}`
-                    : 'A calcular o caminho…'}
-                </Aviso>
-              )}
               {item.tipo === 'loja' && temGas(item.dados) && item.dados.dono_id !== meuId && (
                 <>
                   {(item.dados.desconto_kz ?? 0) > 0 && (
@@ -514,7 +540,7 @@ export default function Comprador() {
                   )}
                   {erroReserva && <Aviso tipo="erro">{erroReserva}</Aviso>}
                   {reserva?.loja_id === item.id ? (
-                    <Aviso tipo="sucesso">Tens uma botija guardada aqui. Mostra o código no balcão.</Aviso>
+                    <Aviso tipo="sucesso">Tens uma botija guardada aqui. O código, a foto e o caminho estão no cartão lá em cima.</Aviso>
                   ) : (
                     !reserva && (
                       <Botao
@@ -542,16 +568,7 @@ export default function Comprador() {
                   desactivado={!posicao}
                 />
               )}
-              {!temGas(item.dados) && item.tipo === 'loja' && (
-                <>
-                  <Aviso tipo="erro">Sem gás neste momento.</Aviso>
-                  {avisos.has(item.id) ? (
-                    <Aviso tipo="sucesso">Vais receber um aviso quando houver gás.</Aviso>
-                  ) : (
-                    <Botao titulo="Avisar-me quando tiver gás" variante="contorno" onPress={() => avisarMe(item.id)} />
-                  )}
-                </>
-              )}
+              {!temGas(item.dados) && item.tipo === 'loja' && <Aviso tipo="erro">Sem gás neste momento.</Aviso>}
               {item.tipo === 'loja' && item.dados.dono_id !== meuId && !podeAvaliar && (
                 <Text style={[s.cinza, { textAlign: 'center' }]}>Reserva e levanta aqui uma botija pelo Tem Gás para poderes avaliar a loja.</Text>
               )}
@@ -617,6 +634,19 @@ const s = StyleSheet.create({
   bonusTitulo: { fontSize: 16, fontWeight: '800', color: '#7A3A06' },
   bonusTexto: { fontSize: 14, fontWeight: '700', color: '#7A3A06' },
   bonusChip: { fontSize: 12, fontWeight: '800', color: '#7A3A06', backgroundColor: '#FFF4E5', borderRadius: 10, paddingHorizontal: 8, paddingVertical: 2, overflow: 'hidden' },
+  zona: {
+    width: 76,
+    height: 76,
+    borderRadius: 38,
+    backgroundColor: 'rgba(234,88,12,0.16)',
+    borderWidth: 2,
+    borderColor: 'rgba(234,88,12,0.45)',
+    borderStyle: 'dashed',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  zonaSeleccionada: { backgroundColor: 'rgba(234,88,12,0.3)', borderColor: cores.laranja },
+  zonaAviso: { flexDirection: 'row', gap: 10, alignItems: 'center', backgroundColor: cores.laranjaClaro, borderRadius: 12, padding: 12 },
   cartao: { borderWidth: 1, borderColor: cores.linha, borderRadius: 14, padding: 14, gap: 8 },
   tamanho: { flex: 1, borderWidth: 1, borderColor: cores.linha, borderRadius: 12, padding: 12, gap: 4 },
 });
