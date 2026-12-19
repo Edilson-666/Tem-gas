@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { supabase } from '../lib/supabase';
 import { useSessao } from '../lib/sessao';
 import { useLocalizacao } from '../lib/localizacao';
@@ -94,13 +95,14 @@ function RegistarLoja(props: { dono: string; onCriada: (l: Loja) => void }) {
     else props.onCriada(data as Loja);
   }
 
+  const insets = useSafeAreaInsets();
   return (
     <View style={{ flex: 1, backgroundColor: cores.fundo }}>
       <Fundo />
       <Cabecalho>
         <TituloCabecalho titulo="Regista a tua loja" subtitulo="Faz isto dentro da loja: a localização do telemóvel fica como o local da loja no mapa." />
       </Cabecalho>
-      <ScrollView contentContainerStyle={s.conteudo}>
+      <ScrollView contentContainerStyle={[s.conteudo, { paddingBottom: insets.bottom + 24 }]}>
         <View style={[s.cartao, { padding: 16, gap: 14 }]}>
         <Campo rotulo="Nome da loja" placeholder="Ex.: Depósito Kifica" value={nome} onChangeText={setNome} />
         <Campo
@@ -145,6 +147,7 @@ function PainelLoja(props: { loja: Loja; onMudou: (l: Loja) => void }) {
     ]);
   }
 
+  const insets = useSafeAreaInsets();
   return (
     <View style={{ flex: 1, backgroundColor: cores.fundo }}>
       <Fundo />
@@ -154,7 +157,7 @@ function PainelLoja(props: { loja: Loja; onMudou: (l: Loja) => void }) {
           <MenuPerfil corIcone="#FFFFFF" />
         </View>
       </Cabecalho>
-      <ScrollView contentContainerStyle={s.conteudo}>
+      <ScrollView contentContainerStyle={[s.conteudo, { paddingBottom: insets.bottom + 24 }]}>
 
         <AMinhaReputacao alvoId={loja.id} verificada={loja.verificada} quem="loja" />
 

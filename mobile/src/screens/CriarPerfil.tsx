@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { supabase } from '../lib/supabase';
 import { useSessao } from '../lib/sessao';
 import type { Papel } from '../lib/tipos';
@@ -30,13 +31,14 @@ export default function CriarPerfil() {
     else await recarregarPerfil();
   }
 
+  const insets = useSafeAreaInsets();
   return (
     <View style={{ flex: 1, backgroundColor: cores.fundo }}>
       <Fundo />
       <Cabecalho>
         <TituloCabecalho titulo="Bem-vindo ao Tem Gás" subtitulo="Só falta o teu nome e como vais usar a app." />
       </Cabecalho>
-      <ScrollView contentContainerStyle={s.conteudo}>
+      <ScrollView contentContainerStyle={[s.conteudo, { paddingBottom: insets.bottom + 24 }]}>
         <Campo rotulo="O teu nome" placeholder="Ex.: Ana" value={nome} onChangeText={setNome} autoCapitalize="words" />
         <Campo
           rotulo="Número para contacto (opcional)"

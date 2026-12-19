@@ -51,10 +51,8 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
     mudarPapel: async (papel) => {
       if (!sessao) return 'Sem sessão';
       const id = sessao.user.id;
-      if (perfil?.papel === 'motoqueiro' && papel !== 'motoqueiro') {
-        // Ao deixar de ser motoqueiro, a mota sai do mapa
-        await supabase.from('motas').update({ disponivel: false }).eq('id', id);
-      }
+      // Ao sair do perfil de motoqueiro, a mota fica onde estava: deixa de enviar a posição
+      // e sai do mapa sozinha 10 minutos depois (permite testar no mesmo telemóvel).
       if (papel === 'motoqueiro') {
         await supabase.from('motas').upsert({ id }, { onConflict: 'id', ignoreDuplicates: true });
       }

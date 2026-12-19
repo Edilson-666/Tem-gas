@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { supabase } from '../lib/supabase';
 import { useSessao } from '../lib/sessao';
 import { usePedidos, usePerfilBasico } from '../lib/dados';
@@ -23,6 +24,7 @@ export default function Motoqueiro() {
   const { posicao, erro: erroLocalizacao } = useLocalizacao(disponivel ? 10000 : 60000);
   const pedidos = usePedidos('mota_id', meuId);
   const mapa = useRef<MapaRef>(null);
+  const insets = useSafeAreaInsets();
   const [rota, setRota] = useState<Rota | null>(null);
 
   const pendente = pedidos.find((p) => p.estado === 'pendente');
@@ -183,7 +185,7 @@ export default function Motoqueiro() {
       </View>
 
       {/* Painel */}
-      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 20, gap: 14 }}>
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 20, gap: 14, paddingBottom: insets.bottom + 24 }}>
         {erroLocalizacao && <Aviso tipo="erro">{erroLocalizacao}</Aviso>}
 
         {!disponivel && (

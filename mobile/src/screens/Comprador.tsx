@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Image } from 'expo-image';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { supabase } from '../lib/supabase';
 import { useSessao } from '../lib/sessao';
@@ -31,6 +32,7 @@ export default function Comprador() {
   const pedidos = usePedidos('comprador_id', meuId);
   const notas = useNotas();
   const mapa = useRef<MapaRef>(null);
+  const insets = useSafeAreaInsets();
 
   const [filtro, setFiltro] = useState<Filtro>('todos');
   const [seleccionado, setSeleccionado] = useState<string | null>(null);
@@ -106,7 +108,7 @@ export default function Comprador() {
     });
     const ms: Item[] = motas.filter((m) => !m.oculta).map((m) => {
       const pos = { latitude: m.lat as number, longitude: m.lng as number };
-      return { tipo: 'mota', id: m.id, nome: 'Mota de gás', pos, dados: m, distancia: dist(pos) };
+      return { tipo: 'mota', id: m.id, nome: m.id === meuId ? 'A tua mota' : 'Mota de gás', pos, dados: m, distancia: dist(pos) };
     });
     return [...ls, ...ms].sort((a, b) => (a.distancia ?? 0) - (b.distancia ?? 0));
   }, [lojas, motas, posicao, meuId]);
@@ -259,7 +261,7 @@ export default function Comprador() {
 
       {/* Painel de baixo */}
       <View style={s.painel}>
-        <ScrollView contentContainerStyle={{ padding: 20, gap: 12 }}>
+        <ScrollView contentContainerStyle={{ padding: 20, gap: 12, paddingBottom: insets.bottom + 24 }}>
           {erroLocalizacao && <Aviso tipo="erro">{erroLocalizacao}</Aviso>}
 
           {/* Pedido à mota em curso */}
@@ -432,7 +434,10 @@ export default function Comprador() {
                 <Aviso tipo="espera">Paga só quando receberes a botija. Nunca pagues adiantado nem envies dinheiro antes.</Aviso>
               )}
               {erroPedido && item.tipo === 'mota' && <Aviso tipo="erro">{erroPedido}</Aviso>}
-              {item.tipo === 'mota' && temGas(item.dados) && !pedidoActivo && (
+              {item.tipo === 'mota' && item.id === meuId && (
+                <Aviso tipo="info">É a tua mota: é assim que os clientes te vêem no mapa. Não podes fazer pedidos a ti próprio.</Aviso>
+              )}
+              {item.tipo === 'mota' && item.id !== meuId && temGas(item.dados) && !pedidoActivo && (
                 <Botao
                   titulo={`Pedir botija de ${tamanho.replace('kg', ' kg')}`}
                   onPress={() => pedirMota(item.dados)}
