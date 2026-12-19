@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { Image } from 'expo-image';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { supabase } from '../lib/supabase';
@@ -13,6 +12,7 @@ import { temGas, type Coordenada, type Loja, type Mota, type Tamanho } from '../
 import { Pino } from '../components/Pino';
 import { Mapa, type MapaRef } from '../components/Mapa';
 import { MenuPerfil } from '../components/MenuPerfil';
+import { Cabecalho } from '../components/Tema';
 import { EscolherEstrelas, NotaResumo, SeloVerificada } from '../components/Estrelas';
 import { Aviso, Botao, Etiqueta, cores } from '../components/ui';
 
@@ -179,17 +179,17 @@ export default function Comprador() {
 
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: '#FFFFFF' }} edges={['top']}>
+    <View style={{ flex: 1, backgroundColor: cores.fundo }}>
       {/* Cabeçalho */}
-      <View style={s.cabecalho}>
+      <Cabecalho estilo={{ gap: 12, paddingBottom: 14, borderBottomLeftRadius: 0, borderBottomRightRadius: 0 }}>
         <View style={s.linha}>
           <View style={[s.linha, { gap: 10 }]}>
             <View style={s.logo}>
-              <MaterialCommunityIcons name="gas-cylinder" size={20} color="#FFFFFF" />
+              <MaterialCommunityIcons name="gas-cylinder" size={20} color={cores.laranja} />
             </View>
             <Text style={s.marca}>Tem Gás</Text>
           </View>
-          <MenuPerfil />
+          <MenuPerfil corIcone="#FFFFFF" />
         </View>
         <View style={[s.linha, { gap: 8, justifyContent: 'flex-start' }]}>
           {(
@@ -206,14 +206,14 @@ export default function Comprador() {
                 accessibilityRole="button"
                 accessibilityState={{ selected: activo }}
                 onPress={() => setFiltro(id)}
-                style={[s.chip, activo && { backgroundColor: cores.tinta, borderColor: cores.tinta }]}
+                style={[s.chip, activo && { backgroundColor: '#FFFFFF', borderColor: '#FFFFFF' }]}
               >
-                <Text style={[s.chipTexto, activo && { color: '#FFFFFF' }]}>{rotulo}</Text>
+                <Text style={[s.chipTexto, activo && { color: cores.laranja }]}>{rotulo}</Text>
               </Pressable>
             );
           })}
         </View>
-      </View>
+      </Cabecalho>
 
       {/* Mapa */}
       <View style={{ flex: 1 }}>
@@ -422,20 +422,29 @@ export default function Comprador() {
           )}
         </ScrollView>
       </View>
-    </SafeAreaView>
+    </View>
   );
 }
 
 const s = StyleSheet.create({
-  cabecalho: { paddingHorizontal: 20, paddingVertical: 12, gap: 12, borderBottomWidth: 1, borderColor: cores.linha },
   linha: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  logo: { width: 36, height: 36, borderRadius: 10, backgroundColor: cores.laranja, alignItems: 'center', justifyContent: 'center' },
-  marca: { fontSize: 22, fontWeight: '800', color: cores.tinta },
-  chip: { minHeight: 44, paddingHorizontal: 16, borderRadius: 22, borderWidth: 1, borderColor: '#D5D0C6', justifyContent: 'center' },
-  chipTexto: { fontSize: 14, fontWeight: '600', color: cores.tinta },
+  logo: { width: 36, height: 36, borderRadius: 10, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' },
+  marca: { fontSize: 22, fontWeight: '800', color: '#FFFFFF' },
+  chip: {
+    minHeight: 44,
+    paddingHorizontal: 16,
+    borderRadius: 22,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.7)',
+    backgroundColor: 'rgba(255,255,255,0.15)',
+    justifyContent: 'center',
+  },
+  chipTexto: { fontSize: 14, fontWeight: '700', color: '#FFFFFF' },
   painel: {
     height: '45%',
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#FFF8F2',
+    borderTopWidth: 4,
+    borderColor: cores.laranja,
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
     marginTop: -16,

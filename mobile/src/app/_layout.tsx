@@ -10,7 +10,7 @@ export default function Raiz() {
   return (
     <SafeAreaProvider>
       <ProvedorSessao>
-        <StatusBar style="dark" />
+        <StatusBar style="light" />
         <Notificacoes />
         <Slot />
       </ProvedorSessao>

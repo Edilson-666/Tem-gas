@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { supabase } from '../lib/supabase';
 import { useSessao } from '../lib/sessao';
 import { usePedidos, usePerfilBasico } from '../lib/dados';
@@ -12,6 +11,7 @@ import { Aviso, Botao, Contador, cores } from '../components/ui';
 import { CampoPreco } from '../components/CampoPreco';
 import { Mapa, type MapaRef } from '../components/Mapa';
 import { AMinhaReputacao } from '../components/Estrelas';
+import { Cabecalho, Fundo } from '../components/Tema';
 import { MenuPerfil } from '../components/MenuPerfil';
 
 export default function Motoqueiro() {
@@ -102,30 +102,31 @@ export default function Motoqueiro() {
   const distancia = posicao && posCliente ? distanciaMetros(posicao, posCliente) : null;
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: cores.tinta }} edges={['top']}>
+    <View style={{ flex: 1, backgroundColor: cores.fundo }}>
+      <Fundo />
       {/* Cabeçalho */}
-      <View style={s.cabecalho}>
+      <Cabecalho estilo={{ borderBottomLeftRadius: 0, borderBottomRightRadius: 0, paddingBottom: 14 }}>
         <View style={s.linha}>
           <View>
             <Text style={s.ola}>Olá, {perfil?.nome}</Text>
-            <Text style={{ color: '#C9D1D9', fontSize: 13 }}>Mota de gás</Text>
+            <Text style={{ color: '#FFE7D6', fontSize: 13 }}>Mota de gás</Text>
           </View>
           <View style={[s.linha, { gap: 14 }]}>
             <Pressable
               accessibilityRole="switch"
               accessibilityState={{ checked: disponivel }}
               onPress={() => actualizar({ disponivel: !disponivel })}
-              style={[s.interruptor, { backgroundColor: disponivel ? cores.verdeClaro : '#3A4756' }]}
+              style={[s.interruptor, { backgroundColor: disponivel ? cores.verdeClaro : 'rgba(255,255,255,0.22)' }]}
             >
-              <View style={[s.ponto, { backgroundColor: disponivel ? cores.verde : '#C9D1D9' }]} />
+              <View style={[s.ponto, { backgroundColor: disponivel ? cores.verde : '#FFFFFF' }]} />
               <Text style={{ fontWeight: '700', color: disponivel ? cores.verdeTexto : '#FFFFFF' }}>
                 {disponivel ? 'Disponível' : 'Offline'}
               </Text>
             </Pressable>
-            <MenuPerfil corIcone="#C9D1D9" />
+            <MenuPerfil corIcone="#FFFFFF" />
           </View>
         </View>
-      </View>
+      </Cabecalho>
 
       {/* Mapa */}
       <View style={{ height: 280 }}>
@@ -142,7 +143,7 @@ export default function Motoqueiro() {
       </View>
 
       {/* Painel */}
-      <ScrollView style={{ flex: 1, backgroundColor: cores.fundo }} contentContainerStyle={{ padding: 20, gap: 14 }}>
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 20, gap: 14 }}>
         {erroLocalizacao && <Aviso tipo="erro">{erroLocalizacao}</Aviso>}
 
         {!disponivel && (
@@ -214,12 +215,11 @@ export default function Motoqueiro() {
           </>
         )}
       </ScrollView>
-    </SafeAreaView>
+    </View>
   );
 }
 
 const s = StyleSheet.create({
-  cabecalho: { paddingHorizontal: 20, paddingVertical: 14 },
   linha: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   ola: { color: '#FFFFFF', fontSize: 22, fontWeight: '800' },
   interruptor: { minHeight: 44, borderRadius: 22, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 8 },

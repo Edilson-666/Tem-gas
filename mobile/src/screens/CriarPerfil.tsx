@@ -1,11 +1,11 @@
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { supabase } from '../lib/supabase';
 import { useSessao } from '../lib/sessao';
 import type { Papel } from '../lib/tipos';
 import { OPCOES_PAPEL as OPCOES } from '../lib/papeis';
 import { Aviso, Botao, Campo, cores } from '../components/ui';
+import { Cabecalho, Fundo, TituloCabecalho } from '../components/Tema';
 
 
 export default function CriarPerfil() {
@@ -31,9 +31,12 @@ export default function CriarPerfil() {
   }
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: cores.fundo }}>
+    <View style={{ flex: 1, backgroundColor: cores.fundo }}>
+      <Fundo />
+      <Cabecalho>
+        <TituloCabecalho titulo="Bem-vindo ao Tem Gás" subtitulo="Só falta o teu nome e como vais usar a app." />
+      </Cabecalho>
       <ScrollView contentContainerStyle={s.conteudo}>
-        <Text style={s.titulo}>Bem-vindo ao Tem Gás</Text>
         <Campo rotulo="O teu nome" placeholder="Ex.: Ana" value={nome} onChangeText={setNome} autoCapitalize="words" />
         <Campo
           rotulo="Número para contacto (opcional)"
@@ -62,7 +65,7 @@ export default function CriarPerfil() {
         <Botao titulo="Continuar" onPress={guardar} carregando={aGuardar} desactivado={nome.trim().length < 2} />
         <Botao titulo="Sair" variante="contorno" onPress={sair} />
       </ScrollView>
-    </SafeAreaView>
+    </View>
   );
 }
 

@@ -12,6 +12,7 @@ import { temGas, type Loja } from '../lib/tipos';
 import { Aviso, Botao, Campo, Contador, Etiqueta, cores } from '../components/ui';
 import { CampoPreco } from '../components/CampoPreco';
 import { AMinhaReputacao } from '../components/Estrelas';
+import { Cabecalho, Fundo, TituloCabecalho } from '../components/Tema';
 import { MenuPerfil } from '../components/MenuPerfil';
 
 /** Tira ou escolhe uma foto e envia-a para o Storage. Devolve o endereço público. */
@@ -94,10 +95,13 @@ function RegistarLoja(props: { dono: string; onCriada: (l: Loja) => void }) {
   }
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: cores.fundo }}>
+    <View style={{ flex: 1, backgroundColor: cores.fundo }}>
+      <Fundo />
+      <Cabecalho>
+        <TituloCabecalho titulo="Regista a tua loja" subtitulo="Faz isto dentro da loja: a localização do telemóvel fica como o local da loja no mapa." />
+      </Cabecalho>
       <ScrollView contentContainerStyle={s.conteudo}>
-        <Text style={s.tituloGrande}>Regista a tua loja</Text>
-        <Text style={s.cinza}>Faz isto dentro da loja: a localização do telemóvel fica como o local da loja no mapa.</Text>
+        <View style={[s.cartao, { padding: 16, gap: 14 }]}>
         <Campo rotulo="Nome da loja" placeholder="Ex.: Depósito Kifica" value={nome} onChangeText={setNome} />
         <Campo
           rotulo="Ponto de referência"
@@ -112,10 +116,11 @@ function RegistarLoja(props: { dono: string; onCriada: (l: Loja) => void }) {
         ) : (
           <Aviso tipo={posicao ? 'sucesso' : 'espera'}>{posicao ? 'Localização encontrada.' : 'A procurar a localização…'}</Aviso>
         )}
+        </View>
         <Botao titulo="Registar loja" onPress={guardar} carregando={aGuardar} desactivado={!posicao || nome.trim().length < 2} />
         <MenuPerfil aparencia="botao" />
       </ScrollView>
-    </SafeAreaView>
+    </View>
   );
 }
 
@@ -141,15 +146,15 @@ function PainelLoja(props: { loja: Loja; onMudou: (l: Loja) => void }) {
   }
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: cores.fundo }}>
-      <ScrollView contentContainerStyle={s.conteudo}>
+    <View style={{ flex: 1, backgroundColor: cores.fundo }}>
+      <Fundo />
+      <Cabecalho>
         <View style={s.linha}>
-          <View style={{ flex: 1 }}>
-            <Text style={s.tituloGrande}>{loja.nome}</Text>
-            <Text style={s.cinza}>Painel do vendedor</Text>
-          </View>
-          <MenuPerfil />
+          <TituloCabecalho titulo={loja.nome} subtitulo="Painel do vendedor" />
+          <MenuPerfil corIcone="#FFFFFF" />
         </View>
+      </Cabecalho>
+      <ScrollView contentContainerStyle={s.conteudo}>
 
         <AMinhaReputacao alvoId={loja.id} verificada={loja.verificada} quem="loja" />
 
@@ -187,7 +192,7 @@ function PainelLoja(props: { loja: Loja; onMudou: (l: Loja) => void }) {
 
         <Botao titulo="A loja está aqui (actualizar local)" variante="contorno" onPress={mudarLocal} desactivado={!posicao} />
       </ScrollView>
-    </SafeAreaView>
+    </View>
   );
 }
 
@@ -220,7 +225,7 @@ function SeleccionarFoto(props: { dono: string; foto: string | null; onFoto: (ur
 }
 
 const s = StyleSheet.create({
-  conteudo: { padding: 20, gap: 14 },
+  conteudo: { padding: 20, gap: 14, paddingBottom: 40 },
   linha: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   tituloGrande: { fontSize: 24, fontWeight: '800', color: cores.tinta },
   rotulo: { fontSize: 16, fontWeight: '700', color: cores.tinta, marginTop: 4 },

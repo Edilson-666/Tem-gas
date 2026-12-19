@@ -2,12 +2,14 @@ import type { ReactNode } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View, type TextInputProps, type ViewStyle } from 'react-native';
 
 export const cores = {
-  fundo: '#F6F5F1',
+  fundo: '#FFF1E6',
   cartao: '#FFFFFF',
   tinta: '#16202A',
   cinza: '#4A5560',
-  linha: '#E4E0D7',
+  linha: '#F0DDCD',
   laranja: '#C2410C',
+  laranjaEscuro: '#9A3412',
+  laranjaClaro: '#FFE7D6',
   verde: '#1F8A4C',
   verdeClaro: '#E3F4EA',
   verdeTexto: '#14663A',
@@ -26,7 +28,7 @@ const estilosVariante: Record<Variante, { fundo: string; texto: string; borda: s
   principal: { fundo: cores.laranja, texto: '#FFFFFF', borda: cores.laranja },
   escuro: { fundo: cores.tinta, texto: '#FFFFFF', borda: cores.tinta },
   verde: { fundo: cores.verde, texto: '#FFFFFF', borda: cores.verde },
-  contorno: { fundo: '#FFFFFF', texto: cores.tinta, borda: '#D5D0C6' },
+  contorno: { fundo: '#FFFFFF', texto: cores.laranjaEscuro, borda: '#EDC3A6' },
   perigo: { fundo: '#FFFFFF', texto: cores.vermelho, borda: cores.vermelho },
 };
 
@@ -104,7 +106,7 @@ export function Contador(props: { rotulo: string; valor: number; onChange: (n: n
         accessibilityRole="button"
         accessibilityLabel={`Menos uma ${props.rotulo}`}
         onPress={() => props.onChange(Math.max(0, props.valor - 1))}
-        style={[s.contadorBotao, { backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#D5D0C6' }]}
+        style={[s.contadorBotao, { backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#EDC3A6' }]}
       >
         <Text style={{ fontSize: 22, color: cores.tinta }}>−</Text>
       </Pressable>
@@ -113,7 +115,7 @@ export function Contador(props: { rotulo: string; valor: number; onChange: (n: n
         accessibilityRole="button"
         accessibilityLabel={`Mais uma ${props.rotulo}`}
         onPress={() => props.onChange(props.valor + 1)}
-        style={[s.contadorBotao, { backgroundColor: cores.tinta }]}
+        style={[s.contadorBotao, { backgroundColor: cores.laranja }]}
       >
         <Text style={{ fontSize: 22, color: '#FFFFFF' }}>+</Text>
       </Pressable>
