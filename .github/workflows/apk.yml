@@ -33,6 +33,10 @@ jobs:
     env:
       EXPO_PUBLIC_SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
       EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+      # Chave de assinatura verdadeira (ver chaves/LEIA-ME.md). Nunca entra no repositório.
+      ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
     steps:
       - uses: actions/checkout@v4
 
@@ -41,6 +45,9 @@ jobs:
         run: |
           if [ -z "$EXPO_PUBLIC_SUPABASE_URL" ] || [ -z "$EXPO_PUBLIC_SUPABASE_ANON_KEY" ]; then
             echo "::warning::Faltam os segredos SUPABASE_URL e/ou SUPABASE_ANON_KEY. O APK é construído só para teste e NÃO é publicado."
+            echo "completo=false" >> "$GITHUB_OUTPUT"
+          elif [ -z "$ANDROID_KEYSTORE_BASE64" ] || [ -z "$ANDROID_KEYSTORE_PASSWORD" ] || [ -z "$ANDROID_KEY_ALIAS" ]; then
+            echo "::warning::Faltam os segredos da chave de assinatura (ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS). Sem eles o APK fica assinado com a chave de teste pública e NÃO é publicado. Ver chaves/LEIA-ME.md."
             echo "completo=false" >> "$GITHUB_OUTPUT"
           else
             echo "completo=true" >> "$GITHUB_OUTPUT"
@@ -79,6 +86,21 @@ jobs:
         run: |
           ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=armeabi-v7a
           cp app/build/outputs/apk/release/app-release.apk ../../tem-gas-32bits.apk
+
+      # O Gradle assina com a chave de teste (igual em todos os projectos Expo).
+      # Aqui volta-se a assinar com a chave verdadeira, para ninguém conseguir fazer um APK falso
+      # que o Android aceite como actualização do Tem Gás.
+      - name: Assinar com a chave verdadeira
+        if: steps.segredos.outputs.completo == 'true'
+        run: |
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/tem-gas.jks"
+          APKSIGNER="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner"
+          for apk in tem-gas.apk tem-gas-32bits.apk; do
+            "$APKSIGNER" sign --ks "$RUNNER_TEMP/tem-gas.jks" --ks-key-alias "$ANDROID_KEY_ALIAS" \
+              --ks-pass env:ANDROID_KEYSTORE_PASSWORD --key-pass env:ANDROID_KEYSTORE_PASSWORD "$apk"
+            "$APKSIGNER" verify --print-certs "$apk" | head -3
+          done
+          rm -f "$RUNNER_TEMP/tem-gas.jks"
 
       - name: Guardar APK
         uses: actions/upload-artifact@v4

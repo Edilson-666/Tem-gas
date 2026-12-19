@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { supabase } from '../lib/supabase';
 import { useSessao } from '../lib/sessao';
-import { useLocalLoja, useLojas, useMotasDisponiveis, useNotas, usePedidos, usePerfilBasico, useReservas } from '../lib/dados';
+import { useFotoLoja, useLocalLoja, useLojas, useMotasDisponiveis, useNotas, usePedidos, usePerfilBasico, useReservas } from '../lib/dados';
 import { LUANDA, useLocalizacao } from '../lib/localizacao';
 import { calcularRota, type Rota } from '../lib/rota';
 import { distanciaMetros, formatarDistancia, formatarDuracao, formatarPreco, haQuantoTempo } from '../lib/formatar';
@@ -125,6 +125,7 @@ export default function Comprador() {
 
   // Local exacto da loja reservada (o servidor só o dá a quem reservou)
   const [localReserva] = useLocalLoja(reserva?.loja_id, reserva?.id);
+  const fotoReserva = useFotoLoja(localReserva?.foto_url);
   const posReserva = localReserva ? { latitude: localReserva.lat, longitude: localReserva.lng } : null;
 
   // Lista única de lojas e motas com gás, ordenada pela distância.
@@ -326,9 +327,9 @@ export default function Comprador() {
               {reserva.desconto_kz > 0 && (
                 <Text style={s.bonusTexto}>🎁 Bónus Tem Gás: −{formatarPreco(reserva.desconto_kz)} por botija</Text>
               )}
-              {localReserva?.foto_url && (
+              {fotoReserva && (
                 <Image
-                  source={{ uri: localReserva.foto_url }}
+                  source={{ uri: fotoReserva }}
                   style={[s.foto, { marginTop: 8 }]}
                   contentFit="cover"
                   accessibilityLabel="Foto da frente da loja"

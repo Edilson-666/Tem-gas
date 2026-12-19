@@ -116,14 +116,47 @@ export function usePerfilBasico(id: string | undefined) {
       setPerfil(null);
       return;
     }
-    supabase
-      .from('perfis')
-      .select('nome, telefone')
-      .eq('id', id)
-      .maybeSingle()
-      .then(({ data }) => setPerfil(data));
+    let cancelado = false;
+    // O telefone não está no perfil: o servidor só o dá com um pedido em curso entre as duas pessoas.
+    Promise.all([
+      supabase.from('perfis').select('nome').eq('id', id).maybeSingle(),
+      supabase.rpc('telefone_de', { p_id: id }),
+    ]).then(([perfilRes, telefoneRes]) => {
+      if (cancelado || !perfilRes.data) return;
+      setPerfil({ nome: perfilRes.data.nome, telefone: (telefoneRes.data as string | null) ?? null });
+    });
+    return () => {
+      cancelado = true;
+    };
   }, [id]);
   return perfil;
+}
+
+/** Caminho da foto dentro do bucket (aceita também os endereços públicos antigos). */
+export function caminhoFoto(foto: string): string {
+  const i = foto.indexOf('/fotos-lojas/');
+  return i >= 0 ? foto.slice(i + '/fotos-lojas/'.length) : foto;
+}
+
+/**
+ * Endereço temporário (1 hora) para mostrar a foto de uma loja.
+ * As fotos não são públicas: o servidor só dá o endereço a quem pode ver o local exacto.
+ */
+export function useFotoLoja(foto: string | null | undefined) {
+  const [url, setUrl] = useState<string | null>(null);
+  useEffect(() => {
+    setUrl(null);
+    if (!foto) return;
+    let cancelado = false;
+    supabase.storage
+      .from('fotos-lojas')
+      .createSignedUrl(caminhoFoto(foto), 3600)
+      .then(({ data }) => !cancelado && setUrl(data?.signedUrl ?? null));
+    return () => {
+      cancelado = true;
+    };
+  }, [foto]);
+  return url;
 }
 
 /** Médias de estrelas de todas as lojas e motoqueiros (id → nota), em tempo real. */

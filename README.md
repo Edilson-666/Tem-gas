@@ -76,7 +76,7 @@ O menu "Mudar de perfil" mostra no fundo se as notificações estão ativas nest
 Corre `supabase/seguranca.sql` uma vez no SQL Editor.
 
 - **Código de entrega:** cada pedido tem um código de 4 números que só o comprador vê. O motoqueiro só marca "entregue" com esse código (5 tentativas); em alternativa, o comprador toca em "Recebi o gás".
-- **Denúncias:** com 3 denúncias de pessoas diferentes, a loja ou mota fica escondida (`oculta = true`). Para rever: Table Editor › `denuncias`; para voltar a mostrar: `oculta = false` na loja/mota.
+- **Denúncias:** com 3 denúncias de pessoas diferentes, a loja ou mota fica escondida (`oculta = true`). Só contam denúncias de contas com mais de 7 dias que já reservaram nessa loja / fizeram um pedido a essa mota (com `correcoes-seguranca.sql`). Para rever: Table Editor › `denuncias`; para voltar a mostrar: `oculta = false` na loja/mota.
 - **Limites:** 1 pedido em curso de cada vez; contas com menos de 3 dias fazem até 3 pedidos por dia.
 - **Foto da loja** só pela câmara, tirada na hora.
 
@@ -101,3 +101,21 @@ Se não houver internet, a app desenha uma linha recta com o tempo estimado.
 - Avaliações de lojas e motoqueiros.
 - Pagamento (Multicaixa Express / Unitel Money).
 - Confirmação de quem é vendedor (para evitar lojas falsas).
+
+### Correcções de segurança
+
+Corre `supabase/correcoes-seguranca.sql` uma vez no SQL Editor (depois dos outros ficheiros).
+**Primeiro deixa a actualização da app chegar aos telemóveis** (a app nova já sabe ler as fotos privadas e o telefone pela função nova).
+
+- **Pedidos:** só a motas disponíveis e não escondidas; no máximo 3 cancelamentos e 10 pedidos por dia (3 nas contas novas).
+- **Reservas:** no máximo 2 cancelamentos e 6 reservas por dia (3 nas contas novas), para não se descobrir o local de todas as lojas a reservar e cancelar.
+- **Telefone:** sai da tabela `perfis` para `contactos`, que ninguém lê directamente. O comprador só vê o telefone do motoqueiro depois de o pedido ser aceite; o motoqueiro vê o do cliente que lhe fez o pedido. A loja só vê o nome de quem reservou.
+- **Fotos das lojas:** o bucket `fotos-lojas` deixa de ser público. A app pede um endereço temporário (1 hora), que o servidor só dá ao dono e a quem tem uma reserva nessa loja.
+- **APK:** assinado com uma chave verdadeira e secreta (ver `chaves/LEIA-ME.md`).
+
+Na consola do Supabase, vale a pena também:
+- **Authentication › Attack Protection:** ligar o CAPTCHA (cada SMS de login custa dinheiro).
+- **Authentication › Rate Limits:** confirmar o limite de SMS por hora.
+
+Na Google Cloud Console (projecto do Firebase) › **APIs e serviços › Credenciais**: restringir a chave do `google-services.json` a apps Android com o pacote `ao.temgas.app` e a impressão digital SHA-1 da chave verdadeira.
+

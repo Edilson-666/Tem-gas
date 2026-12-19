@@ -9,7 +9,7 @@ import { supabase } from '../lib/supabase';
 import { useSessao } from '../lib/sessao';
 import { useLocalizacao } from '../lib/localizacao';
 import { formatarPreco, haQuantoTempo } from '../lib/formatar';
-import { useLocalLoja, usePerfilBasico, useReservas } from '../lib/dados';
+import { useFotoLoja, useLocalLoja, usePerfilBasico, useReservas } from '../lib/dados';
 import { reservaActiva, temGas, type LocalLoja, type Loja, type Reserva } from '../lib/tipos';
 import { Aviso, Botao, Campo, Contador, Etiqueta, cores } from '../components/ui';
 import { CampoPreco } from '../components/CampoPreco';
@@ -17,7 +17,7 @@ import { AMinhaReputacao } from '../components/Estrelas';
 import { Cabecalho, Fundo, TituloCabecalho } from '../components/Tema';
 import { MenuPerfil } from '../components/MenuPerfil';
 
-/** Tira ou escolhe uma foto e envia-a para o Storage. Devolve o endereço público. */
+/** Tira ou escolhe uma foto e envia-a para o Storage. Devolve o caminho do ficheiro (a foto não é pública). */
 async function escolherEEnviarFoto(dono: string, origem: 'camera' | 'galeria'): Promise<string | null> {
   const perm =
     origem === 'camera'
@@ -40,7 +40,7 @@ async function escolherEEnviarFoto(dono: string, origem: 'camera' | 'galeria'): 
     Alert.alert('Erro', `Não foi possível enviar a foto: ${error.message}`);
     return null;
   }
-  return supabase.storage.from('fotos-lojas').getPublicUrl(caminho).data.publicUrl;
+  return caminho;
 }
 
 export default function Vendedor() {
@@ -242,10 +242,11 @@ function SeleccionarFoto(props: { dono: string; foto: string | null; onFoto: (ur
     setAEnviar(false);
     if (url) props.onFoto(url);
   }
+  const fotoUrl = useFotoLoja(props.foto);
   return (
     <View style={{ gap: 10 }}>
       {props.foto ? (
-        <Image source={{ uri: props.foto }} style={s.foto} contentFit="cover" accessibilityLabel="Foto da frente da loja" />
+        <Image source={fotoUrl ? { uri: fotoUrl } : undefined} style={s.foto} contentFit="cover" accessibilityLabel="Foto da frente da loja" />
       ) : (
         <View style={[s.foto, { alignItems: 'center', justifyContent: 'center' }]}>
           <MaterialCommunityIcons name="camera" size={32} color={cores.cinza} />
