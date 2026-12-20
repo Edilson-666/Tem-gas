@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { BotaoPapel } from '../components/BotaoPapel';
 import { Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { Image } from 'expo-image';
@@ -190,6 +191,7 @@ export default function Motoqueiro() {
             </Text>
             <Text style={estilosNeblina.suave}>Mota de gás · {mota?.verificada ? '✓ Verificado' : 'Por verificar'}</Text>
           </View>
+          <BotaoPapel compacto />
           <Pressable
             accessibilityRole="switch"
             accessibilityLabel="Disponível"
@@ -380,7 +382,7 @@ function estadoNoMapa(props: {
 
 const s = StyleSheet.create({
   conteudo: { paddingHorizontal: 16, gap: 12 },
-  topo: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 4 },
+  topo: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 4 },
   topoIcone: { width: 48, height: 48, borderRadius: 14 },
   ola: { color: '#FFFFFF', fontSize: 21, fontWeight: '800' },
   interruptor: { minHeight: 44, borderRadius: 22, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1 },

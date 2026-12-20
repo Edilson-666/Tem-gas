@@ -30,6 +30,7 @@ import {
 } from '../components/TemaNeblina';
 import { Cabecalho, Fundo, TituloCabecalho } from '../components/Tema';
 import { MenuPerfil } from '../components/MenuPerfil';
+import { BotaoPapel } from '../components/BotaoPapel';
 import { useMudarSeparador } from '../components/BarraInferior';
 
 /** Tira ou escolhe uma foto e envia-a para o Storage. Devolve o caminho do ficheiro (a foto não é pública). */
@@ -213,6 +214,7 @@ function PainelLoja(props: { loja: Loja; onMudou: (l: Loja) => void }) {
             </Text>
             <Text style={estilosNeblina.suave}>Painel do vendedor · {loja.verificada ? '✓ Verificada' : 'Por verificar'}</Text>
           </View>
+          <BotaoPapel />
         </View>
 
         {!loja.verificada && <AvisoVerificar para="loja" />}

@@ -15,6 +15,7 @@ import { COR_GAS, TAMANHOS, gas, nomeGas, reservaActiva, reservaAguarda, temGas,
 import { Pino } from '../components/Pino';
 import { Mapa, type MapaRef } from '../components/Mapa';
 import { StatusBar } from 'expo-status-bar';
+import { BotaoPapel } from '../components/BotaoPapel';
 import { BotaoNeblina, FundoNeblina, neblina } from '../components/TemaNeblina';
 import { EscolherEstrelas, NotaResumo, SeloVerificada } from '../components/Estrelas';
 import { Denunciar } from '../components/Denunciar';
@@ -278,6 +279,7 @@ export default function Comprador() {
             </Text>
             <Text style={s.cinza}>Gás perto de ti, agora</Text>
           </View>
+          <BotaoPapel />
         </View>
         <View style={[s.linha, { gap: 8, justifyContent: 'flex-start' }]}>
           {(
