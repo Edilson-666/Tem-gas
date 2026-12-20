@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useState } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { StatusBar } from 'expo-status-bar';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { supabase } from '../lib/supabase';
 import { useSessao } from '../lib/sessao';
 import { formatarPreco } from '../lib/formatar';
 import { gas, type Loja, type Papel, type Pedido, type Reserva } from '../lib/tipos';
-import { Cabecalho, Fundo, TituloCabecalho } from '../components/Tema';
 import { cores } from '../components/ui';
+import { FundoNeblina, neblina, RotuloNeblina, TopoNeblina } from '../components/TemaNeblina';
 import { ClientesTemGas } from './Vendedor';
 
 type Icone = keyof typeof MaterialCommunityIcons.glyphMap;
@@ -88,6 +90,7 @@ export default function Reservas({ visivel }: { visivel: boolean }) {
   const [reservas, setReservas] = useState<Linha[] | null>(null);
   const [pedidos, setPedidos] = useState<Linha[] | null>(null);
   const [aCarregar, setACarregar] = useState(false);
+  const insets = useSafeAreaInsets();
 
   const carregar = useCallback(async () => {
     if (!id) return;
@@ -183,15 +186,14 @@ export default function Reservas({ visivel }: { visivel: boolean }) {
         : 'Entregas dos últimos 90 dias';
 
   return (
-    <View style={{ flex: 1, backgroundColor: cores.fundo }}>
-      <Fundo />
-      <Cabecalho>
-        <TituloCabecalho titulo={titulo} subtitulo={subtitulo} />
-      </Cabecalho>
+    <View style={{ flex: 1, backgroundColor: neblina.fundo }}>
+      <StatusBar style="light" />
+      <FundoNeblina />
       <ScrollView
-        contentContainerStyle={s.conteudo}
-        refreshControl={<RefreshControl refreshing={aCarregar} onRefresh={carregar} colors={[cores.laranja]} />}
+        contentContainerStyle={[s.conteudo, { paddingTop: insets.top + 16 }]}
+        refreshControl={<RefreshControl refreshing={aCarregar} onRefresh={carregar} colors={[cores.laranja]} progressBackgroundColor="#1E232E" />}
       >
+        <TopoNeblina titulo={titulo} subtitulo={subtitulo} />
         {papel === 'vendedor' && loja && <ClientesTemGas loja={loja} />}
 
         {papel !== 'motoqueiro' && (
@@ -214,16 +216,16 @@ export default function Reservas({ visivel }: { visivel: boolean }) {
 }
 
 const TONS: Record<Tom, { fundo: string; texto: string }> = {
-  verde: { fundo: cores.verdeClaro, texto: cores.verdeTexto },
-  laranja: { fundo: cores.laranjaClaro, texto: cores.laranjaEscuro },
-  vermelho: { fundo: cores.vermelhoClaro, texto: cores.vermelho },
-  cinza: { fundo: '#EEEAE6', texto: cores.cinza },
+  verde: { fundo: 'rgba(34,197,94,0.18)', texto: neblina.verdeClaro },
+  laranja: { fundo: 'rgba(249,115,22,0.18)', texto: neblina.laranjaClaro },
+  vermelho: { fundo: 'rgba(239,68,68,0.18)', texto: neblina.vermelhoClaro },
+  cinza: { fundo: 'rgba(255,255,255,0.08)', texto: neblina.suave },
 };
 
 function Lista({ titulo, linhas, vazio }: { titulo: string; linhas: Linha[] | null; vazio: string }) {
   return (
     <View style={{ gap: 8 }}>
-      <Text style={s.seccao}>{titulo}</Text>
+      <RotuloNeblina>{titulo}</RotuloNeblina>
       <View style={s.cartao}>
         {linhas === null ? (
           <Text style={[s.cinza, { padding: 14 }]}>A carregar…</Text>
@@ -233,7 +235,7 @@ function Lista({ titulo, linhas, vazio }: { titulo: string; linhas: Linha[] | nu
           linhas.map((l, i) => (
             <View key={l.id} style={[s.linha, i > 0 && s.separador]}>
               <View style={s.icone}>
-                <MaterialCommunityIcons name={l.icone} size={20} color={cores.laranja} />
+                <MaterialCommunityIcons name={l.icone} size={20} color={neblina.laranjaClaro} />
               </View>
               <View style={{ flex: 1, gap: 2 }}>
                 <Text style={s.titulo} numberOfLines={1}>
@@ -256,15 +258,14 @@ function Lista({ titulo, linhas, vazio }: { titulo: string; linhas: Linha[] | nu
 }
 
 const s = StyleSheet.create({
-  conteudo: { padding: 16, gap: 16, paddingBottom: 32 },
-  seccao: { fontSize: 13, fontWeight: '700', color: '#6B7580', textTransform: 'uppercase', letterSpacing: 0.5, marginLeft: 4 },
-  cartao: { backgroundColor: '#FFFFFF', borderRadius: 16, overflow: 'hidden', borderWidth: 1, borderColor: cores.linha },
+  conteudo: { paddingHorizontal: 16, gap: 14, paddingBottom: 32 },
+  cartao: { backgroundColor: neblina.cartao, borderRadius: 20, overflow: 'hidden', borderWidth: 1, borderColor: neblina.borda },
   linha: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12 },
-  separador: { borderTopWidth: 1, borderColor: '#F3ECE5' },
-  icone: { width: 38, height: 38, borderRadius: 12, backgroundColor: '#FFF1E6', alignItems: 'center', justifyContent: 'center' },
-  titulo: { fontSize: 15, fontWeight: '700', color: cores.tinta },
-  cinza: { fontSize: 13, lineHeight: 18, color: cores.cinza },
-  quando: { fontSize: 12, color: '#8A939C' },
+  separador: { borderTopWidth: 1, borderColor: neblina.linha },
+  icone: { width: 38, height: 38, borderRadius: 12, backgroundColor: 'rgba(249,115,22,0.16)', alignItems: 'center', justifyContent: 'center' },
+  titulo: { fontSize: 15, fontWeight: '700', color: neblina.texto },
+  cinza: { fontSize: 13, lineHeight: 18, color: neblina.suave },
+  quando: { fontSize: 12, color: '#9AA3AD' },
   estado: { borderRadius: 10, paddingHorizontal: 8, paddingVertical: 4, maxWidth: 120 },
   estadoTexto: { fontSize: 11, fontWeight: '700', textAlign: 'center' },
 });

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { supabase } from '../lib/supabase';
 import { Aviso, cores } from './ui';
+import { neblina } from './TemaNeblina';
 
 /** Um dia do gráfico (vem de admin_graficos no servidor, dias em hora de Luanda). */
 export interface DiaGrafico {
@@ -125,11 +126,11 @@ export function GraficoAdmin({ chave }: { chave: number }) {
                       style={[
                         s.barra,
                         { height: Math.max(4, (v / escala) * ALTURA) },
-                        activa && { backgroundColor: cores.laranjaEscuro },
+                        activa && { backgroundColor: neblina.laranjaClaro },
                       ]}
                     />
                   ) : (
-                    <View style={[s.zero, activa && { backgroundColor: cores.laranjaEscuro }]} />
+                    <View style={[s.zero, activa && { backgroundColor: neblina.laranjaClaro }]} />
                   )}
                 </Pressable>
               );
@@ -196,32 +197,32 @@ function Chip(props: { texto: string; activo: boolean; onPress: () => void; pequ
 }
 
 const s = StyleSheet.create({
-  cartao: { backgroundColor: '#FFFFFF', borderRadius: 16, padding: 14, gap: 12 },
-  rotulo: { fontSize: 14, fontWeight: '700', color: cores.tinta },
-  cinza: { fontSize: 13, lineHeight: 18, color: cores.cinza },
-  total: { fontSize: 30, fontWeight: '800', color: cores.tinta },
+  cartao: { backgroundColor: neblina.cartao, borderWidth: 1, borderColor: neblina.borda, borderRadius: 18, padding: 14, gap: 12 },
+  rotulo: { fontSize: 14, fontWeight: '700', color: neblina.texto },
+  cinza: { fontSize: 13, lineHeight: 18, color: neblina.suave },
+  total: { fontSize: 30, fontWeight: '800', color: neblina.texto },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  chip: { borderWidth: 1, borderColor: '#EDC3A6', borderRadius: 16, paddingHorizontal: 12, paddingVertical: 7, minHeight: 34 },
+  chip: { borderWidth: 1, borderColor: 'rgba(253,186,116,0.45)', borderRadius: 16, paddingHorizontal: 12, paddingVertical: 7, minHeight: 34 },
   chipPequeno: { paddingHorizontal: 10, paddingVertical: 5, minHeight: 30 },
   chipActivo: { backgroundColor: cores.laranja, borderColor: cores.laranja },
-  chipTexto: { fontSize: 13, color: cores.tinta },
-  dica: { flexDirection: 'row', alignItems: 'baseline', gap: 8, backgroundColor: '#FAF6F2', borderRadius: 10, paddingHorizontal: 10, paddingVertical: 6 },
-  dicaDia: { fontSize: 13, fontWeight: '700', color: cores.cinza },
-  dicaValor: { fontSize: 14, fontWeight: '700', color: cores.tinta, flexShrink: 1 },
+  chipTexto: { fontSize: 13, color: neblina.texto },
+  dica: { flexDirection: 'row', alignItems: 'baseline', gap: 8, backgroundColor: 'rgba(255,255,255,0.06)', borderRadius: 10, paddingHorizontal: 10, paddingVertical: 6 },
+  dicaDia: { fontSize: 13, fontWeight: '700', color: neblina.suave },
+  dicaValor: { fontSize: 14, fontWeight: '700', color: neblina.texto, flexShrink: 1 },
   grade: { position: 'absolute', left: 0, right: 0, top: -3, flexDirection: 'row', alignItems: 'center', gap: 6 },
   eixoY: { width: 16, textAlign: 'right' },
-  gradeLinha: { flex: 1, height: 1, backgroundColor: '#F0EAE4' },
+  gradeLinha: { flex: 1, height: 1, backgroundColor: neblina.linha },
   barras: { height: ALTURA, flexDirection: 'row', alignItems: 'flex-end', gap: 2, marginTop: 4, marginLeft: 22 },
   coluna: { flex: 1, height: '100%', justifyContent: 'flex-end' },
-  barra: { backgroundColor: cores.laranja, borderTopLeftRadius: 4, borderTopRightRadius: 4 },
-  zero: { height: 2, backgroundColor: '#E9DED4' },
-  base: { height: 1, backgroundColor: '#D9CFC6', marginLeft: 22 },
+  barra: { backgroundColor: '#F97316', borderTopLeftRadius: 4, borderTopRightRadius: 4 },
+  zero: { height: 2, backgroundColor: 'rgba(255,255,255,0.16)' },
+  base: { height: 1, backgroundColor: 'rgba(255,255,255,0.25)', marginLeft: 22 },
   datas: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 4, marginLeft: 22 },
-  eixo: { fontSize: 11, color: '#6B7580' },
+  eixo: { fontSize: 11, color: neblina.suave },
   botaoTabela: { alignSelf: 'flex-start', paddingVertical: 6 },
-  botaoTabelaTexto: { fontSize: 13, fontWeight: '700', color: cores.laranjaEscuro, textDecorationLine: 'underline' },
-  tabela: { backgroundColor: '#FAF6F2', borderRadius: 12, paddingHorizontal: 10, paddingVertical: 4 },
-  tabelaLinha: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 32, borderBottomWidth: 1, borderColor: '#F0EAE4' },
-  tabelaTexto: { fontSize: 13, color: cores.tinta },
+  botaoTabelaTexto: { fontSize: 13, fontWeight: '700', color: neblina.laranjaClaro, textDecorationLine: 'underline' },
+  tabela: { backgroundColor: 'rgba(255,255,255,0.06)', borderRadius: 12, paddingHorizontal: 10, paddingVertical: 4 },
+  tabelaLinha: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 32, borderBottomWidth: 1, borderColor: neblina.linha },
+  tabelaTexto: { fontSize: 13, color: neblina.texto },
   tabelaNumero: { fontWeight: '700', minWidth: 28, textAlign: 'right' },
 });

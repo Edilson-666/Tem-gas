@@ -22,6 +22,7 @@ import { useDocumento } from '../components/Verificacao';
 import { PROVINCIAS } from '../lib/provincias';
 import { Aviso, Botao, cores } from '../components/ui';
 import { GraficoAdmin } from '../components/GraficoAdmin';
+import { FundoNeblina, neblina } from '../components/TemaNeblina';
 
 type Icone = keyof typeof MaterialCommunityIcons.glyphMap;
 type Aba = 'resumo' | 'verificar' | 'pessoas' | 'denuncias' | 'reservas';
@@ -163,9 +164,10 @@ export default function Admin() {
   return (
     <View style={s.ecra}>
       <StatusBar style="light" />
+      <FundoNeblina />
       <View style={[s.topo, { paddingTop: insets.top + 10 }]}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <MaterialCommunityIcons name="shield-crown" size={26} color={cores.laranja} />
+          <MaterialCommunityIcons name="shield-crown" size={26} color={neblina.laranjaClaro} />
           <Text style={s.tituloEcra} accessibilityRole="header">
             Administração
           </Text>
@@ -231,7 +233,7 @@ function Lista(props: { aCarregar: boolean; onRecarregar: () => void; children: 
     <ScrollView
       contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: 32 }}
       keyboardShouldPersistTaps="handled"
-      refreshControl={<RefreshControl refreshing={props.aCarregar} onRefresh={props.onRecarregar} colors={[cores.laranja]} />}
+      refreshControl={<RefreshControl refreshing={props.aCarregar} onRefresh={props.onRecarregar} colors={[cores.laranja]} progressBackgroundColor="#1E232E" />}
     >
       {props.children}
     </ScrollView>
@@ -268,7 +270,7 @@ function AbaResumo({
   }, [r, onPendentes]);
 
   if (erro) return <Lista aCarregar={aCarregar} onRecarregar={carregar}><Aviso tipo="erro">{erro}</Aviso></Lista>;
-  if (!r) return <ActivityIndicator style={{ marginTop: 40 }} color={cores.laranja} />;
+  if (!r) return <ActivityIndicator style={{ marginTop: 40 }} color={neblina.laranjaClaro} />;
 
   const blocos: { icone: Icone; valor: number | string; texto: string; aba?: Aba; alerta?: boolean }[] = [
     { icone: 'shield-account', valor: r.verificacoes, texto: 'verificações por analisar', aba: 'verificar', alerta: r.verificacoes > 0 },
@@ -295,7 +297,7 @@ function AbaResumo({
             onPress={() => b.aba && onAbrir(b.aba)}
             style={({ pressed }) => [s.bloco, b.alerta && s.blocoAlerta, pressed && { opacity: 0.85 }]}
           >
-            <MaterialCommunityIcons name={b.icone} size={22} color={b.alerta ? cores.vermelho : cores.laranja} />
+            <MaterialCommunityIcons name={b.icone} size={22} color={b.alerta ? neblina.vermelhoClaro : neblina.laranjaClaro} />
             <Text style={s.blocoValor}>{b.valor}</Text>
             <Text style={s.blocoTexto}>{b.texto}</Text>
           </Pressable>
@@ -370,7 +372,7 @@ function CartaoVerificacao({ v, onFeito }: { v: PedidoVerificacao; onFeito: () =
     <View style={s.cartao}>
       <View style={s.linha}>
         <View style={s.avatar}>
-          <MaterialCommunityIcons name={ICONE_PAPEL[v.papel]} size={22} color={cores.laranja} />
+          <MaterialCommunityIcons name={ICONE_PAPEL[v.papel]} size={22} color={neblina.laranjaClaro} />
         </View>
         <View style={{ flex: 1 }}>
           <Text style={s.nome}>{v.nome}</Text>
@@ -406,7 +408,7 @@ function CartaoVerificacao({ v, onFeito }: { v: PedidoVerificacao; onFeito: () =
             value={motivo}
             onChangeText={setMotivo}
             placeholder="Ou escreve o motivo"
-            placeholderTextColor="#8A8478"
+            placeholderTextColor="#7D8590"
             maxLength={300}
             style={s.campo}
           />
@@ -447,7 +449,7 @@ function FotoDoc({ caminho, rotulo }: { caminho: string; rotulo: string }) {
           <Image source={{ uri: url }} style={s.foto} contentFit="cover" accessibilityIgnoresInvertColors />
         ) : (
           <View style={[s.foto, { alignItems: 'center', justifyContent: 'center' }]}>
-            <ActivityIndicator color={cores.laranja} />
+            <ActivityIndicator color={neblina.laranjaClaro} />
           </View>
         )}
         <Text style={[s.cinza, { textAlign: 'center' }]}>{rotulo}</Text>
@@ -466,7 +468,7 @@ function Dado({ rotulo, valor, onPress }: { rotulo: string; valor: string; onPre
   return (
     <Pressable disabled={!onPress} onPress={onPress} style={s.dado}>
       <Text style={s.dadoRotulo}>{rotulo}</Text>
-      <Text style={[s.dadoValor, onPress && { color: cores.azulTexto, textDecorationLine: 'underline' }]} selectable>
+      <Text style={[s.dadoValor, onPress && { color: neblina.azulClaro, textDecorationLine: 'underline' }]} selectable>
         {valor}
       </Text>
     </Pressable>
@@ -487,13 +489,13 @@ function AbaPessoas({ provincia, onProvincia }: { provincia: string | null; onPr
   return (
     <Lista aCarregar={aCarregar} onRecarregar={carregar}>
       <View style={s.pesquisa}>
-        <MaterialCommunityIcons name="magnify" size={22} color={cores.cinza} />
+        <MaterialCommunityIcons name="magnify" size={22} color={neblina.suave} />
         <TextInput
           value={texto}
           onChangeText={setTexto}
           placeholder="Nome, telefone, e-mail ou loja"
-          placeholderTextColor="#8A8478"
-          style={{ flex: 1, fontSize: 15, color: cores.tinta, minHeight: 44 }}
+          placeholderTextColor="#7D8590"
+          style={{ flex: 1, fontSize: 15, color: neblina.texto, minHeight: 44 }}
           autoCorrect={false}
         />
       </View>
@@ -592,7 +594,7 @@ function CartaoPessoa({ p, onMudou }: { p: Pessoa; onMudou: () => void }) {
           <MaterialCommunityIcons
             name={ICONE_PAPEL[p.papel]}
             size={22}
-            color={cores.laranja}
+            color={neblina.laranjaClaro}
           />
         </View>
         <View style={{ flex: 1 }}>
@@ -600,8 +602,8 @@ function CartaoPessoa({ p, onMudou }: { p: Pessoa; onMudou: () => void }) {
             <Text style={s.nome} numberOfLines={1}>
               {p.nome}
             </Text>
-            {verificado && <MaterialCommunityIcons name="check-decagram" size={16} color={cores.azul} />}
-            {p.admin && <MaterialCommunityIcons name="shield-crown" size={16} color={cores.laranja} />}
+            {verificado && <MaterialCommunityIcons name="check-decagram" size={16} color="#60A5FA" />}
+            {p.admin && <MaterialCommunityIcons name="shield-crown" size={16} color={neblina.laranjaClaro} />}
           </View>
           <Text style={s.cinza} numberOfLines={1}>
             {NOME_PAPEL[p.papel]}
@@ -770,51 +772,51 @@ const s = StyleSheet.create({
   abaTexto: { fontSize: 14, fontWeight: '600', color: '#C9D1D9' },
   contagem: { minWidth: 20, height: 20, borderRadius: 10, backgroundColor: cores.vermelho, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 5 },
   contagemTexto: { fontSize: 11, fontWeight: '800', color: '#FFFFFF' },
-  folha: { flex: 1, backgroundColor: '#F7F3EF', borderTopLeftRadius: 24, borderTopRightRadius: 24, overflow: 'hidden' },
+  folha: { flex: 1 },
   grelha: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  bloco: { width: '48%', flexGrow: 1, backgroundColor: '#FFFFFF', borderRadius: 16, padding: 12, gap: 4 },
-  blocoAlerta: { borderWidth: 1, borderColor: '#F3B8B2', backgroundColor: '#FFF8F7' },
-  blocoValor: { fontSize: 22, fontWeight: '800', color: cores.tinta },
-  blocoTexto: { fontSize: 12, color: '#6B7580' },
-  cartao: { backgroundColor: '#FFFFFF', borderRadius: 16, padding: 14, gap: 12 },
+  bloco: { width: '48%', flexGrow: 1, backgroundColor: neblina.cartao, borderWidth: 1, borderColor: neblina.borda, borderRadius: 16, padding: 12, gap: 4 },
+  blocoAlerta: { borderWidth: 1, borderColor: 'rgba(252,165,165,0.7)', backgroundColor: 'rgba(127,29,29,0.45)' },
+  blocoValor: { fontSize: 22, fontWeight: '800', color: neblina.texto },
+  blocoTexto: { fontSize: 12, color: neblina.suave },
+  cartao: { backgroundColor: neblina.cartao, borderWidth: 1, borderColor: neblina.borda, borderRadius: 18, padding: 14, gap: 12 },
   linha: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   avatar: { width: 42, height: 42, borderRadius: 21, backgroundColor: cores.laranjaClaro, alignItems: 'center', justifyContent: 'center' },
-  nome: { fontSize: 16, fontWeight: '700', color: cores.tinta, flexShrink: 1 },
-  cinza: { fontSize: 13, lineHeight: 18, color: cores.cinza },
-  texto: { fontSize: 14, lineHeight: 20, color: cores.tinta },
-  rotulo: { fontSize: 14, fontWeight: '700', color: cores.tinta },
-  dados: { backgroundColor: '#FAF6F2', borderRadius: 12, padding: 10, gap: 8 },
+  nome: { fontSize: 16, fontWeight: '700', color: neblina.texto, flexShrink: 1 },
+  cinza: { fontSize: 13, lineHeight: 18, color: neblina.suave },
+  texto: { fontSize: 14, lineHeight: 20, color: neblina.texto },
+  rotulo: { fontSize: 14, fontWeight: '700', color: neblina.texto },
+  dados: { backgroundColor: 'rgba(255,255,255,0.06)', borderRadius: 12, padding: 10, gap: 8 },
   dado: { flexDirection: 'row', justifyContent: 'space-between', gap: 12 },
-  dadoRotulo: { fontSize: 13, color: '#6B7580' },
-  dadoValor: { fontSize: 13, fontWeight: '700', color: cores.tinta, flexShrink: 1, textAlign: 'right' },
-  foto: { width: '100%', aspectRatio: 1, borderRadius: 10, backgroundColor: '#F0EAE4' },
+  dadoRotulo: { fontSize: 13, color: neblina.suave },
+  dadoValor: { fontSize: 13, fontWeight: '700', color: neblina.texto, flexShrink: 1, textAlign: 'right' },
+  foto: { width: '100%', aspectRatio: 1, borderRadius: 10, backgroundColor: 'rgba(255,255,255,0.06)' },
   fundoFoto: { flex: 1, backgroundColor: 'rgba(0,0,0,0.92)', alignItems: 'center', justifyContent: 'center', padding: 12 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 4 },
-  chip: { borderWidth: 1, borderColor: '#EDC3A6', borderRadius: 16, paddingHorizontal: 10, paddingVertical: 6 },
+  chip: { borderWidth: 1, borderColor: 'rgba(253,186,116,0.45)', borderRadius: 16, paddingHorizontal: 10, paddingVertical: 6 },
   chipActivo: { backgroundColor: cores.vermelho, borderColor: cores.vermelho },
   chipProvincia: { backgroundColor: cores.laranja, borderColor: cores.laranja },
-  linhaProvincia: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 48, borderTopWidth: 1, borderColor: '#F0EAE4' },
+  linhaProvincia: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 48, borderTopWidth: 1, borderColor: neblina.linha },
   barraProvincia: { height: 8, borderRadius: 4, backgroundColor: cores.laranja },
-  chipTexto: { fontSize: 13, color: cores.tinta },
+  chipTexto: { fontSize: 13, color: neblina.texto },
   campo: {
     borderWidth: 1,
-    borderColor: cores.linha,
+    borderColor: neblina.borda,
     borderRadius: 12,
     paddingHorizontal: 12,
     minHeight: 46,
     fontSize: 15,
-    color: cores.tinta,
-    backgroundColor: '#FFFFFF',
+    color: neblina.texto,
+    backgroundColor: 'rgba(0,0,0,0.25)',
   },
   pesquisa: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: neblina.cartao,
     borderRadius: 14,
     paddingHorizontal: 12,
     borderWidth: 1,
-    borderColor: cores.linha,
+    borderColor: neblina.borda,
   },
   selo: { borderRadius: 10, paddingHorizontal: 8, paddingVertical: 3 },
   seloTexto: { fontSize: 11, fontWeight: '700' },

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Image } from 'expo-image';
@@ -449,8 +449,8 @@ export function ClientesTemGas({ loja }: { loja: Loja }) {
   }
 
   return (
-    <View style={[s.cartao, { padding: 14, gap: 10 }]}>
-      <Text style={{ fontSize: 16, fontWeight: '700', color: cores.tinta }}>Clientes do Tem Gás</Text>
+    <CartaoNeblina estilo={{ gap: 10 }}>
+      <Text style={{ fontSize: 16, fontWeight: '700', color: neblina.texto }}>Clientes do Tem Gás</Text>
 
       {advertencias?.loja_bloqueada_ate ? (
         <Aviso tipo="erro">
@@ -469,7 +469,7 @@ export function ClientesTemGas({ loja }: { loja: Loja }) {
       {/* Pedidos à espera de resposta (5 minutos) */}
       {paraConfirmar.length > 0 && (
         <View style={{ gap: 10 }}>
-          <Text style={{ fontSize: 15, fontWeight: '700', color: cores.laranjaEscuro }}>Para confirmar ({paraConfirmar.length})</Text>
+          <Text style={{ fontSize: 15, fontWeight: '700', color: neblina.laranjaClaro }}>Para confirmar ({paraConfirmar.length})</Text>
           {paraConfirmar.map((r) => (
             <PedidoParaConfirmar key={r.id} reserva={r} />
           ))}
@@ -478,23 +478,26 @@ export function ClientesTemGas({ loja }: { loja: Loja }) {
       <View style={{ flexDirection: 'row', gap: 10 }}>
         <View style={s.contador}>
           <Text style={s.contadorNumero}>{contagem?.mes ?? '–'}</Text>
-          <Text style={s.cinza}>este mês</Text>
+          <Text style={estilosNeblina.suave}>este mês</Text>
         </View>
         <View style={s.contador}>
           <Text style={s.contadorNumero}>{contagem?.total ?? '–'}</Text>
-          <Text style={s.cinza}>no total</Text>
+          <Text style={estilosNeblina.suave}>no total</Text>
         </View>
       </View>
 
-      <Campo
-        rotulo="Código que o cliente mostra"
-        placeholder="4 números"
-        keyboardType="number-pad"
-        maxLength={4}
+      <Text style={{ fontSize: 14, fontWeight: '700', color: neblina.texto }}>Código que o cliente mostra</Text>
+      <TextInput
         value={codigo}
         onChangeText={setCodigo}
+        placeholder="4 números"
+        placeholderTextColor="#7D8590"
+        keyboardType="number-pad"
+        maxLength={4}
+        accessibilityLabel="Código que o cliente mostra"
+        style={s.campoCodigo}
       />
-      <Botao
+      <BotaoNeblina
         titulo="Confirmar levantamento"
         variante="verde"
         onPress={confirmar}
@@ -502,23 +505,23 @@ export function ClientesTemGas({ loja }: { loja: Loja }) {
         desactivado={codigo.trim().length !== 4}
       />
       {resultado && <Aviso tipo={resultado.tipo}>{resultado.texto}</Aviso>}
-      <Text style={s.cinza}>
+      <Text style={estilosNeblina.suave}>
         Escreve sempre o código de quem vem pelo Tem Gás. Se a internet falhar, podes escrevê-lo até 2 horas depois. Quem não dá o
         código fica 30 dias sem usar a app.
       </Text>
 
-      <Text style={{ fontSize: 15, fontWeight: '700', color: cores.tinta, marginTop: 4 }}>
+      <Text style={{ fontSize: 15, fontWeight: '700', color: neblina.texto, marginTop: 4 }}>
         A caminho ({activas.length})
       </Text>
       {activas.length === 0 ? (
-        <Text style={s.cinza}>
+        <Text style={estilosNeblina.suave}>
           Quando alguém tocar em "Vou buscar" na tua loja, recebes uma notificação e o pedido aparece em "Para confirmar". Depois
           de aceitares, o cliente aparece aqui.
         </Text>
       ) : (
         activas.map((r) => <ClienteACaminho key={r.id} reserva={r} />)
       )}
-    </View>
+    </CartaoNeblina>
   );
 }
 
@@ -561,14 +564,14 @@ function PedidoParaConfirmar({ reserva }: { reserva: Reserva }) {
 
   return (
     <View style={s.pedido}>
-      <Text style={{ fontSize: 15, fontWeight: '700', color: cores.tinta }}>
+      <Text style={{ fontSize: 15, fontWeight: '700', color: neblina.texto }}>
         {cliente?.nome ?? 'Um cliente'} quer {reserva.quantidade}× botija de {gas(reserva.tamanho)}
       </Text>
-      <Text style={s.cinza}>
+      <Text style={estilosNeblina.suave}>
         Tens mesmo estas botijas? Ao aceitar, ficam guardadas para este cliente durante 1 hora. Responde até às {ate}.
       </Text>
       <View style={{ flexDirection: 'row', gap: 10 }}>
-        <Botao
+        <BotaoNeblina
           titulo="Negar"
           variante="contorno"
           estilo={{ flex: 1 }}
@@ -576,7 +579,7 @@ function PedidoParaConfirmar({ reserva }: { reserva: Reserva }) {
           desactivado={aResponder !== null}
           onPress={() => responder(false)}
         />
-        <Botao
+        <BotaoNeblina
           titulo="Aceitar"
           variante="verde"
           estilo={{ flex: 1 }}
@@ -612,24 +615,36 @@ function ClienteACaminho({ reserva }: { reserva: Reserva }) {
   const ate = new Date(reserva.expira_em).toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' });
   return (
     <View style={s.aCaminho}>
-      <MaterialCommunityIcons name="walk" size={22} color={cores.laranja} />
+      <MaterialCommunityIcons name="walk" size={22} color={neblina.laranjaClaro} />
       <View style={{ flex: 1 }}>
-        <Text style={{ fontSize: 15, fontWeight: '600', color: cores.tinta }}>{cliente?.nome ?? 'Cliente'}</Text>
-        <Text style={s.cinza}>
+        <Text style={{ fontSize: 15, fontWeight: '600', color: neblina.texto }}>{cliente?.nome ?? 'Cliente'}</Text>
+        <Text style={estilosNeblina.suave}>
           {reserva.quantidade}× {gas(reserva.tamanho)} · guardada até {ate}
           {reserva.desconto_kz > 0 ? ` · bónus −${formatarPreco(reserva.desconto_kz)}` : ''}
         </Text>
       </View>
-      <Botao titulo="Já não tenho" variante="perigo" onPress={jaNaoTenho} estilo={{ minHeight: 40, paddingHorizontal: 10 }} />
+      <BotaoNeblina titulo="Já não tenho" variante="perigo" onPress={jaNaoTenho} estilo={{ minHeight: 40, paddingHorizontal: 10 }} />
     </View>
   );
 }
 
 const s = StyleSheet.create({
-  contador: { flex: 1, backgroundColor: cores.laranjaClaro, borderRadius: 12, padding: 12, alignItems: 'center' },
-  contadorNumero: { fontSize: 28, fontWeight: '800', color: cores.laranjaEscuro },
-  pedido: { gap: 8, backgroundColor: cores.laranjaClaro, borderRadius: 12, padding: 12, borderWidth: 1, borderColor: '#EDC3A6' },
-  aCaminho: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8, borderTopWidth: 1, borderColor: cores.linha },
+  contador: { flex: 1, backgroundColor: 'rgba(249,115,22,0.14)', borderRadius: 14, padding: 12, alignItems: 'center' },
+  contadorNumero: { fontSize: 28, fontWeight: '800', color: neblina.laranjaClaro },
+  pedido: { gap: 8, backgroundColor: 'rgba(249,115,22,0.12)', borderRadius: 14, padding: 12, borderWidth: 1, borderColor: 'rgba(253,186,116,0.5)' },
+  aCaminho: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8, borderTopWidth: 1, borderColor: neblina.linha },
+  campoCodigo: {
+    minHeight: 52,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: neblina.borda,
+    backgroundColor: 'rgba(0,0,0,0.25)',
+    color: neblina.texto,
+    fontSize: 22,
+    fontWeight: '700',
+    letterSpacing: 6,
+    paddingHorizontal: 14,
+  },
   conteudo: { padding: 20, gap: 14, paddingBottom: 40 },
   linha: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   tituloGrande: { fontSize: 24, fontWeight: '800', color: cores.tinta },

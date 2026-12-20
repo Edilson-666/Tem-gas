@@ -36,6 +36,22 @@ export function FundoNeblina() {
   );
 }
 
+/** Topo dos ecrãs no tema: logo, título e subtítulo (o espaço da barra de estado fica por conta de quem usa). */
+export function TopoNeblina({ titulo, subtitulo, direita }: { titulo: string; subtitulo?: string; direita?: ReactNode }) {
+  return (
+    <View style={s.topo}>
+      <Image source={require('../../assets/icon.png')} style={s.topoIcone} accessible={false} />
+      <View style={{ flex: 1 }}>
+        <Text style={s.topoTitulo} accessibilityRole="header" numberOfLines={2}>
+          {titulo}
+        </Text>
+        {subtitulo ? <Text style={estilosNeblinaBase.suave}>{subtitulo}</Text> : null}
+      </View>
+      {direita}
+    </View>
+  );
+}
+
 /** Faixa de losangos inspirada no tecido samakaka. */
 export function FaixaSamakaka({ altura = 10, estilo }: { altura?: number; estilo?: ViewStyle }) {
   return (
@@ -202,7 +218,14 @@ export const estilosNeblina = StyleSheet.create({
   suave: { fontSize: 13, lineHeight: 19, color: neblina.suave },
 });
 
+const estilosNeblinaBase = StyleSheet.create({
+  suave: { fontSize: 13, lineHeight: 19, color: '#B4ADA6' },
+});
+
 const s = StyleSheet.create({
+  topo: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 4 },
+  topoIcone: { width: 48, height: 48, borderRadius: 14 },
+  topoTitulo: { fontSize: 22, fontWeight: '800', color: '#FFFFFF' },
   cartao: { backgroundColor: neblina.cartao, borderWidth: 1, borderColor: neblina.borda, borderRadius: 20, padding: 16 },
   rotulo: { fontSize: 12, fontWeight: '700', letterSpacing: 1, textTransform: 'uppercase', color: neblina.suave, marginTop: 6, marginLeft: 4 },
   botao: { minHeight: 50, borderRadius: 14, borderWidth: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },

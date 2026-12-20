@@ -6,6 +6,7 @@ import { Image } from 'expo-image';
 import * as WebBrowser from 'expo-web-browser';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { supabase } from '../lib/supabase';
+import { FundoNeblina, neblina } from './TemaNeblina';
 import { useSessao } from '../lib/sessao';
 import { OPCOES_PAPEL } from '../lib/papeis';
 import { formatarPreco } from '../lib/formatar';
@@ -293,6 +294,7 @@ export function PerfilConteudo({ onFechar }: { onFechar?: () => void }) {
   return (
         <View style={s.ecra}>
           <StatusBar style="light" />
+          <FundoNeblina />
           <ScrollView contentContainerStyle={{ paddingTop: insets.top + 8, paddingBottom: (onFechar ? insets.bottom : 0) + 24 }}>
             {/* Topo */}
             <View style={s.topo}>
@@ -341,7 +343,7 @@ export function PerfilConteudo({ onFechar }: { onFechar?: () => void }) {
               <View style={s.grelha}>
                 {blocos.map((b) => (
                   <View key={b.texto} style={s.bloco}>
-                    <MaterialCommunityIcons name={b.icone} size={22} color={cores.laranja} />
+                    <MaterialCommunityIcons name={b.icone} size={22} color={neblina.laranjaClaro} />
                     <Text style={s.blocoValor} numberOfLines={1} adjustsFontSizeToFit>
                       {b.valor}
                     </Text>
@@ -467,20 +469,20 @@ function Item(props: {
   perigo?: boolean;
   semSeta?: boolean;
 }) {
-  const cor = props.perigo ? cores.vermelho : cores.tinta;
+  const cor = props.perigo ? neblina.vermelhoClaro : neblina.texto;
   return (
     <Pressable
       accessibilityRole={props.onPress ? 'button' : 'text'}
       accessibilityState={props.aberto !== undefined ? { expanded: props.aberto } : undefined}
       onPress={props.onPress}
       disabled={!props.onPress}
-      style={({ pressed }) => [s.item, pressed && { backgroundColor: '#FAF6F2' }]}
+      style={({ pressed }) => [s.item, pressed && { backgroundColor: 'rgba(255,255,255,0.06)' }]}
     >
-      <MaterialCommunityIcons name={props.icone} size={22} color={props.perigo ? cores.vermelho : cores.cinza} />
+      <MaterialCommunityIcons name={props.icone} size={22} color={props.perigo ? neblina.vermelhoClaro : neblina.suave} />
       <Text style={[s.itemTexto, { color: cor }]}>{props.texto}</Text>
       {props.fim && <Text style={s.itemFim}>{props.fim}</Text>}
       {!props.semSeta && (
-        <MaterialCommunityIcons name={props.aberto ? 'chevron-down' : 'chevron-right'} size={22} color="#B8AEA5" />
+        <MaterialCommunityIcons name={props.aberto ? 'chevron-down' : 'chevron-right'} size={22} color={neblina.suave} />
       )}
     </Pressable>
   );
@@ -534,19 +536,16 @@ const s = StyleSheet.create({
   },
   seloTexto: { fontSize: 12, fontWeight: '700', color: '#FFFFFF' },
   folha: {
-    marginTop: 26,
-    backgroundColor: '#F7F3EF',
-    borderTopLeftRadius: 26,
-    borderTopRightRadius: 26,
+    marginTop: 22,
     padding: 16,
     gap: 12,
     flexGrow: 1,
   },
   grelha: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  bloco: { width: '48%', flexGrow: 1, backgroundColor: '#FFFFFF', borderRadius: 16, padding: 12, gap: 4 },
-  blocoValor: { fontSize: 20, fontWeight: '800', color: cores.tinta },
-  blocoTexto: { fontSize: 12, color: '#6B7580' },
-  lista: { backgroundColor: '#FFFFFF', borderRadius: 16, overflow: 'hidden' },
+  bloco: { width: '48%', flexGrow: 1, backgroundColor: neblina.cartao, borderWidth: 1, borderColor: neblina.borda, borderRadius: 16, padding: 12, gap: 4 },
+  blocoValor: { fontSize: 20, fontWeight: '800', color: neblina.texto },
+  blocoTexto: { fontSize: 12, color: neblina.suave },
+  lista: { backgroundColor: neblina.cartao, borderWidth: 1, borderColor: neblina.borda, borderRadius: 20, overflow: 'hidden' },
   item: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -554,11 +553,12 @@ const s = StyleSheet.create({
     minHeight: 52,
     paddingHorizontal: 14,
     borderTopWidth: 1,
-    borderColor: '#F0EAE4',
+    borderColor: neblina.linha,
   },
   itemTexto: { flex: 1, fontSize: 15, fontWeight: '500' },
-  itemFim: { fontSize: 13, color: '#8A939C' },
-  painel: { gap: 10, paddingHorizontal: 14, paddingBottom: 14, borderTopWidth: 1, borderColor: '#F0EAE4', paddingTop: 12 },
+  itemFim: { fontSize: 13, color: neblina.suave },
+  // Os formulários abertos ficam numa folha clara dentro do cartão escuro (campos fáceis de ler)
+  painel: { gap: 10, padding: 14, marginHorizontal: 10, marginBottom: 10, borderRadius: 16, backgroundColor: '#F7F3EF' },
   opcao: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -574,6 +574,6 @@ const s = StyleSheet.create({
   opcaoTitulo: { fontSize: 15, fontWeight: '700', color: cores.tinta },
   cinza: { fontSize: 13, lineHeight: 18, color: cores.cinza },
   apagarBotao: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
-  apagar: { fontSize: 14, fontWeight: '600', color: cores.vermelho, textDecorationLine: 'underline' },
-  versao: { fontSize: 11, lineHeight: 15, color: '#9A8F86', textAlign: 'center' },
+  apagar: { fontSize: 14, fontWeight: '600', color: neblina.vermelhoClaro, textDecorationLine: 'underline' },
+  versao: { fontSize: 11, lineHeight: 15, color: '#8B949E', textAlign: 'center' },
 });
