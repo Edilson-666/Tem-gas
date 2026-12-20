@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, View } from 'react-native';
 import { useSessao } from '../lib/sessao';
 import { supabase } from '../lib/supabase';
 import { usePedidos, useReservas } from '../lib/dados';
@@ -33,7 +33,7 @@ export default function Inicio() {
 
 /**
  * Os três separadores da barra de baixo. O ecrã principal (mapa, loja ou mota) fica sempre
- * montado por baixo, para não recarregar o mapa; Reservas e Perfil aparecem por cima dele.
+ * montado (escondido) para não recarregar o mapa; Reservas, Admin e Perfil aparecem no lugar dele.
  */
 function ComSeparadores({ papel, id, admin }: { papel: Papel; id: string; admin: boolean }) {
   const [separador, setSeparador] = useState<Separador>('inicio');
@@ -48,24 +48,26 @@ function ComSeparadores({ papel, id, admin }: { papel: Papel; id: string; admin:
   return (
     <ContextoSeparador.Provider value={setSeparador}>
       <View style={{ flex: 1, backgroundColor: cores.fundo }}>
-        <View style={{ flex: 1 }}>
+        {/* O ecrã principal fica montado (o mapa não recarrega), mas escondido quando outro separador está aberto:
+            assim não fica por baixo a apanhar os toques e os outros ecrãs deslizam normalmente. */}
+        <View style={[{ flex: 1 }, separador !== 'inicio' && { display: 'none' }]}>
           <Principal />
-          {separador === 'reservas' && (
-            <View style={StyleSheet.absoluteFill}>
-              <Reservas visivel />
-            </View>
-          )}
-          {separador === 'admin' && admin && (
-            <View style={StyleSheet.absoluteFill}>
-              <Admin />
-            </View>
-          )}
-          {separador === 'perfil' && (
-            <View style={StyleSheet.absoluteFill}>
-              <PerfilConteudo />
-            </View>
-          )}
         </View>
+        {separador === 'reservas' && (
+          <View style={{ flex: 1 }}>
+            <Reservas visivel />
+          </View>
+        )}
+        {separador === 'admin' && admin && (
+          <View style={{ flex: 1 }}>
+            <Admin />
+          </View>
+        )}
+        {separador === 'perfil' && (
+          <View style={{ flex: 1 }}>
+            <PerfilConteudo />
+          </View>
+        )}
         <BarraInferior papel={papel} actual={separador} onMudar={setSeparador} aviso={aviso} admin={admin} avisoAdmin={avisoAdmin} />
       </View>
     </ContextoSeparador.Provider>
