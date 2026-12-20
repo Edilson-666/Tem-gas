@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Keyboard, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { Image } from 'expo-image';
@@ -76,14 +76,26 @@ export default function Entrar() {
     setErro(null);
   }
 
+  // Com o teclado aberto, a ilustração encolhe para o campo ficar à vista
+  const [tecladoAberto, setTecladoAberto] = useState(false);
+  useEffect(() => {
+    const abriu = Keyboard.addListener('keyboardDidShow', () => setTecladoAberto(true));
+    const fechou = Keyboard.addListener('keyboardDidHide', () => setTecladoAberto(false));
+    return () => {
+      abriu.remove();
+      fechou.remove();
+    };
+  }, []);
+
   const abrir = (pagina: string) => WebBrowser.openBrowserAsync(`${PAGINAS}/${pagina}`).catch(() => {});
 
   return (
     <View style={{ flex: 1, backgroundColor: ESCURO }}>
       <StatusBar style="light" />
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      {/* 'padding' também no Android: com o ecrã de ponta a ponta, o Android já não encolhe a app sozinho */}
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
         {/* Ilustração: Luanda ao pôr do sol, a loja com gás e a mota de 3 rodas */}
-        <View style={{ flex: 1, minHeight: 160 }}>
+        <View style={{ flex: 1, minHeight: tecladoAberto ? 40 : 160 }}>
           <Image
             source={require('../../assets/entrada.jpg')}
             style={StyleSheet.absoluteFill}
@@ -215,7 +227,7 @@ function BotaoEntrada(props: {
 }
 
 const s = StyleSheet.create({
-  painel: { backgroundColor: ESCURO, paddingHorizontal: 24, paddingTop: 4, paddingBottom: 12 },
+  painel: { flexShrink: 1, backgroundColor: ESCURO, paddingHorizontal: 24, paddingTop: 4, paddingBottom: 12 },
   marca: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 12 },
   icone: { width: 48, height: 48, borderRadius: 12 },
   nome: { fontSize: 36, fontWeight: '800', color: '#FFFFFF', letterSpacing: -0.5 },
