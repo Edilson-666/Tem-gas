@@ -21,6 +21,7 @@ import { gas, type Papel } from '../lib/tipos';
 import { useDocumento } from '../components/Verificacao';
 import { PROVINCIAS } from '../lib/provincias';
 import { Aviso, Botao, cores } from '../components/ui';
+import { GraficoAdmin } from '../components/GraficoAdmin';
 
 type Icone = keyof typeof MaterialCommunityIcons.glyphMap;
 type Aba = 'resumo' | 'verificar' | 'pessoas' | 'denuncias' | 'reservas';
@@ -256,7 +257,12 @@ function AbaResumo({
   onAbrir: (a: Aba) => void;
   onProvincia: (p: string) => void;
 }) {
-  const { dados: r, erro, aCarregar, carregar } = useDados<Resumo>('admin_resumo');
+  const { dados: r, erro, aCarregar, carregar: carregarResumo } = useDados<Resumo>('admin_resumo');
+  const [recarga, setRecarga] = useState(0);
+  const carregar = () => {
+    carregarResumo();
+    setRecarga((n) => n + 1);
+  };
   useEffect(() => {
     if (r) onPendentes(r.verificacoes);
   }, [r, onPendentes]);
@@ -295,6 +301,7 @@ function AbaResumo({
           </Pressable>
         ))}
       </View>
+      <GraficoAdmin chave={recarga} />
       <View style={s.cartao}>
         <Text style={s.rotulo}>Por província</Text>
         {r.provincias.length === 0 && <Text style={s.cinza}>Ainda sem dados.</Text>}
