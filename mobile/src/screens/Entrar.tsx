@@ -9,6 +9,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { supabase } from '../lib/supabase';
 import { entrarComGoogle } from '../lib/google';
 import { Aviso, Botao, Campo, cores } from '../components/ui';
+import { Cena } from '../components/Cena';
 
 const ESCURO = '#16202A';
 const PAGINAS = 'https://edilson-666.github.io/Tem-gas';
@@ -97,15 +98,16 @@ export default function Entrar() {
       <StatusBar style="light" />
       {/* 'padding' também no Android: com o ecrã de ponta a ponta, o Android já não encolhe a app sozinho */}
       <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
-        {/* Ilustração: Luanda ao pôr do sol, a loja com gás e a mota de 3 rodas */}
+        {/* Ilustração animada: Luanda ao pôr do sol, a loja com gás e a mota de 3 rodas */}
         <View style={{ flex: 1, minHeight: tecladoAberto ? 40 : 160 }}>
-          <Image
-            source={require('../../assets/entrada.jpg')}
+          <View
             style={StyleSheet.absoluteFill}
-            contentFit="cover"
-            contentPosition="bottom"
+            accessible
+            accessibilityRole="image"
             accessibilityLabel="Ilustração: uma mota de gás numa estrada ao pôr do sol, a caminho de uma loja de gás"
-          />
+          >
+            <Cena estilo={StyleSheet.absoluteFill} parado={tecladoAberto} />
+          </View>
         </View>
 
         <SafeAreaView edges={['bottom']} style={s.painel}>
