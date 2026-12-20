@@ -1784,6 +1784,9 @@ where not p.verificado and (
   or exists (select 1 from verificacoes v where v.perfil_id = p.id and v.estado = 'aprovada')
   or exists (select 1 from lojas l where l.dono_id = p.id and l.verificada)
   or exists (select 1 from motas m where m.id = p.id and m.verificada));
+-- A loja e a mota de quem está verificado também ficam com o selo.
+update lojas set verificada = true where not verificada and dono_id in (select id from perfis where verificado);
+update motas set verificada = true where not verificada and id in (select id from perfis where verificado);
 
 -- "admin" e "verificado" não se mudam pela app (só o administrador, pelas funções abaixo).
 create or replace function proteger_admin() returns trigger
