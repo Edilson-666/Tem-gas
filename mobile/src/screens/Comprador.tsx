@@ -54,8 +54,6 @@ export default function Comprador() {
   const [codigoReserva, setCodigoReserva] = useState<string | null>(null);
   const [aReservar, setAReservar] = useState(false);
   const [quantidade, setQuantidade] = useState(1);
-  const [aChegar, setAChegar] = useState(false);
-  const [avisoChegada, setAvisoChegada] = useState<string | null>(null);
   const [erroReserva, setErroReserva] = useState<string | null>(null);
   const [podeAvaliar, setPodeAvaliar] = useState(false);
 
@@ -276,22 +274,6 @@ export default function Comprador() {
     );
   }
 
-  /** "Estou na loja": o servidor confirma pelo GPS que estou a menos de 150 m. */
-  async function chegueiALoja() {
-    if (!reserva) return;
-    if (!posicao) return setAvisoChegada('Ainda não temos a tua localização. Activa o GPS e tenta outra vez.');
-    setAChegar(true);
-    setAvisoChegada(null);
-    const { data, error } = await supabase.rpc('cheguei_a_loja', {
-      p_reserva: reserva.id,
-      p_lat: posicao.latitude,
-      p_lng: posicao.longitude,
-    });
-    setAChegar(false);
-    if (error) return setAvisoChegada(error.message);
-    if ((data as number) > 0) setAvisoChegada(`Ainda estás a ${formatarDistancia(data as number)} da loja. Toca outra vez quando lá estiveres.`);
-  }
-
 
   return (
     <View style={{ flex: 1, backgroundColor: cores.fundo }}>
@@ -363,17 +345,11 @@ export default function Comprador() {
         <ScrollView contentContainerStyle={{ padding: 20, gap: 12, paddingBottom: insets.bottom + 24 }}>
           {erroLocalizacao && <Aviso tipo="erro">{erroLocalizacao}</Aviso>}
 
-          {advertencias?.comprador_bloqueado_ate ? (
+          {advertencias?.comprador_bloqueado_ate && (
             <Aviso tipo="erro">
-              Tens {advertencias.comprador} advertências por não ires buscar reservas. Podes voltar a reservar a{' '}
-              {new Date(advertencias.comprador_bloqueado_ate).toLocaleString('pt-PT', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}.
+              Não deste o código de uma reserva na loja. Só podes voltar a reservar e a pedir gás a{' '}
+              {new Date(advertencias.comprador_bloqueado_ate).toLocaleDateString('pt-PT', { day: '2-digit', month: '2-digit' })}.
             </Aviso>
-          ) : (
-            (advertencias?.comprador ?? 0) > 0 && (
-              <Aviso tipo="espera">
-                Tens {advertencias?.comprador} advertência(s) por não ires buscar reservas. Com 3, ficas 7 dias sem reservar.
-              </Aviso>
-            )
           )}
 
           {/* Pedido "Vou buscar" à espera que a loja confirme */}
@@ -402,23 +378,11 @@ export default function Comprador() {
                 {codigoReserva ? codigoReserva.split('').join(' ') : '· · · ·'}
               </Text>
               <Text style={s.codigoTexto}>Mostra este código no balcão da loja. Paga só quando levares a botija.</Text>
-              {reserva.cheguei_em ? (
-                <Aviso tipo="sucesso">📍 A loja já sabe que chegaste. Mostra o código no balcão.</Aviso>
-              ) : (
-                <>
-                  <Botao
-                    titulo="📍 Estou na loja"
-                    variante="verde"
-                    estilo={{ alignSelf: 'stretch', marginTop: 6 }}
-                    carregando={aChegar}
-                    onPress={chegueiALoja}
-                  />
-                  <Text style={s.codigoTexto}>
-                    Toca quando chegares. Se a hora acabar sem levantares e sem tocares aqui, levas uma advertência.
-                  </Text>
-                </>
-              )}
-              {avisoChegada && <Aviso tipo="erro">{avisoChegada}</Aviso>}
+              <Aviso tipo="erro">
+                ⚠️ Dá este código na loja até às{' '}
+                {new Date(reserva.expira_em).toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' })}. Se não deres, ficas 30
+                dias sem poder usar o Tem Gás. Compra sempre com o código, nunca por fora.
+              </Aviso>
               {reserva.desconto_kz > 0 && (
                 <Text style={s.bonusTexto}>🎁 Bónus Tem Gás: −{formatarPreco(reserva.desconto_kz)} por botija</Text>
               )}
@@ -659,7 +623,8 @@ export default function Comprador() {
                           desactivado={(tamanho === '6kg' ? item.dados.stock_6kg : item.dados.stock_12kg) < quantidade}
                         />
                         <Text style={[s.cinza, { textAlign: 'center' }]}>
-                          A loja confirma em até 5 minutos. Depois tens 1 hora para ir buscar (até 3 botijas).
+                          A loja confirma em até 5 minutos. Depois tens 1 hora para ir buscar e dar o código na loja (até 3 botijas).
+                          Se não deres o código, ficas 30 dias sem usar o Tem Gás.
                         </Text>
                       </>
                     )

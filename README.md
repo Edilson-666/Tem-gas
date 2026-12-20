@@ -127,13 +127,11 @@ Corre `supabase/reservas-confirmacao.sql` uma vez no SQL Editor (depois de `corr
 1. O cliente escolhe o tamanho e **quantas botijas** (até 3) e toca em "Vou buscar".
 2. A loja recebe uma notificação e tem **5 minutos** para **Aceitar** (tem as botijas e guarda-as) ou **Negar**.
 3. Se aceitar, o cliente tem **1 hora**, vê o local exacto, a foto, o caminho e o **código**. A loja escreve o código quando o cliente o mostra.
-4. Ao chegar, o cliente toca em **"Estou na loja"** (o GPS confirma que está a menos de 150 m).
-
 Uma reserva de cada vez, numa só loja.
 
-**Advertências** (últimos 30 dias; com 3, o cliente fica 7 dias sem reservar e a loja fica 7 dias fora do mapa):
-- **Cliente:** a hora acabou, não levantou e não tocou em "Estou na loja".
-- **Loja:** o cliente tocou em "Estou na loja" e a loja não confirmou o código (30 minutos de tolerância), ou a loja cancelou depois de aceitar ("Já não tenho").
+**Quem não dá o código fica 30 dias sem usar a app** (sem reservar nem pedir gás às motas). Conta a partir do fim da hora, com 2 horas de margem para a loja escrever o código se a internet tiver falhado. Para perdoar um bloqueio injusto: Table Editor › `reservas` › `perdoada = true` nessa reserva.
+
+**Loja:** cancelar depois de aceitar ("Já não tenho") dá uma advertência; com 3 em 30 dias, a loja fica 7 dias fora do mapa (também se perdoa com `perdoada = true`).
 
 **Cancelamentos do cliente no mesmo dia:** 1.º → espera 10 minutos · 2.º → espera 1 hora · 3.º → só no dia seguinte.
 

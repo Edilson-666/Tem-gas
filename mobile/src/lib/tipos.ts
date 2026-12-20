@@ -82,8 +82,6 @@ export interface Reserva {
   levantada_em: string | null;
   aceite_em?: string | null;
   cancelada_em?: string | null;
-  /** Quando o cliente tocou em "Estou na loja" (confirmado pelo GPS). */
-  cheguei_em?: string | null;
 }
 
 const dentroDoPrazo = (r: Reserva) => new Date(r.expira_em).getTime() > Date.now();
@@ -94,9 +92,11 @@ export const reservaActiva = (r: Reserva) => r.estado === 'pendente' && dentroDo
 /** Pedido "Vou buscar" à espera que a loja confirme (5 minutos). */
 export const reservaAguarda = (r: Reserva) => r.estado === 'aguarda' && dentroDoPrazo(r);
 
-/** Advertências (últimos 30 dias). Com 3: 7 dias sem reservar (cliente) ou fora do mapa (loja). */
+/**
+ * Cliente: não deu o código de uma reserva aceite → 30 dias sem reservar nem pedir gás.
+ * Loja: advertências por cancelar depois de aceitar (3 em 30 dias → 7 dias fora do mapa).
+ */
 export interface Advertencias {
-  comprador: number;
   comprador_bloqueado_ate: string | null;
   loja: number;
   loja_bloqueada_ate: string | null;

@@ -366,6 +366,10 @@ function ClientesTemGas({ loja }: { loja: Loja }) {
         desactivado={codigo.trim().length !== 4}
       />
       {resultado && <Aviso tipo={resultado.tipo}>{resultado.texto}</Aviso>}
+      <Text style={s.cinza}>
+        Escreve sempre o código de quem vem pelo Tem Gás. Se a internet falhar, podes escrevê-lo até 2 horas depois. Quem não dá o
+        código fica 30 dias sem usar a app.
+      </Text>
 
       <Text style={{ fontSize: 15, fontWeight: '700', color: cores.tinta, marginTop: 4 }}>
         A caminho ({activas.length})
@@ -455,9 +459,6 @@ function ClienteACaminho({ reserva }: { reserva: Reserva }) {
           {reserva.quantidade}× {reserva.tamanho.replace('kg', ' kg')} · guardada até {ate}
           {reserva.desconto_kz > 0 ? ` · bónus −${formatarPreco(reserva.desconto_kz)}` : ''}
         </Text>
-        {reserva.cheguei_em && (
-          <Text style={{ fontSize: 14, fontWeight: '700', color: cores.verdeTexto }}>📍 Está na loja: pede-lhe o código</Text>
-        )}
       </View>
       <Botao titulo="Já não tenho" variante="perigo" onPress={jaNaoTenho} estilo={{ minHeight: 40, paddingHorizontal: 10 }} />
     </View>

@@ -1104,36 +1104,36 @@ create policy "ver foto da loja reservada" on storage.objects for select to auth
 -- ---------- Colunas e estados ----------
 alter table reservas add column if not exists aceite_em    timestamptz;
 alter table reservas add column if not exists cancelada_em timestamptz;
-alter table reservas add column if not exists cheguei_em   timestamptz;
+alter table reservas add column if not exists perdoada     boolean not null default false;
+alter table reservas drop column if exists cheguei_em;   -- "Estou na loja" foi retirado
 
 alter table reservas drop constraint if exists reservas_estado_check;
 alter table reservas add constraint reservas_estado_check
   check (estado in ('aguarda', 'pendente', 'levantada', 'recusada', 'cancelada', 'cancelada_loja'));
 alter table reservas alter column estado set default 'aguarda';
 
--- ---------- Advertências ----------
-create or replace function advertencias_comprador(p_id uuid)
-returns table (total int, ultima timestamptz)
+-- ---------- Cliente que não deu o código: 30 dias ----------
+drop function if exists advertencias_comprador(uuid);
+create or replace function comprador_bloqueado_ate(p_id uuid) returns timestamptz
 language sql stable security definer set search_path = public as $$
-  select count(*)::int, max(expira_em) from reservas
-  where comprador_id = p_id and estado = 'pendente' and cheguei_em is null
-    and expira_em < now() and expira_em > now() - interval '30 days';
+  select max(expira_em) + interval '2 hours' + interval '30 days' from reservas
+  where comprador_id = p_id and estado = 'pendente' and not perdoada
+    and expira_em < now() - interval '2 hours'
+  having max(expira_em) + interval '2 hours' + interval '30 days' > now();
 $$;
+revoke execute on function comprador_bloqueado_ate(uuid) from public, anon, authenticated;
 
+-- ---------- Advertências da loja ----------
 create or replace function advertencias_loja(p_loja uuid)
 returns table (total int, ultima timestamptz)
 language sql stable security definer set search_path = public as $$
-  select count(*)::int, max(quando) from (
-    select expira_em as quando from reservas
-      where loja_id = p_loja and estado = 'pendente' and cheguei_em is not null
-        and expira_em < now() - interval '30 minutes' and expira_em > now() - interval '30 days'
-    union all
-    select cancelada_em from reservas
-      where loja_id = p_loja and estado = 'cancelada_loja' and cancelada_em > now() - interval '30 days'
-  ) a;
+  select count(*)::int, max(cancelada_em) from reservas
+  where loja_id = p_loja and estado = 'cancelada_loja' and not perdoada
+    and cancelada_em > now() - interval '30 days';
 $$;
+revoke execute on function advertencias_loja(uuid) from public, anon, authenticated;
 
--- Até quando está bloqueado (null = não está)
+-- Até quando está bloqueada (null = não está)
 create or replace function bloqueado_ate(total int, ultima timestamptz) returns timestamptz
 language sql stable as $$
   select case when total >= 3 and ultima + interval '7 days' > now() then ultima + interval '7 days' end;
@@ -1143,30 +1143,25 @@ create or replace function loja_bloqueada(p_loja uuid) returns boolean
 language sql stable security definer set search_path = public as $$
   select bloqueado_ate(a.total, a.ultima) is not null from advertencias_loja(p_loja) a;
 $$;
+grant execute on function loja_bloqueada(uuid) to authenticated;
 
--- Para a app: as minhas advertências (como cliente e como loja)
+-- Para a app: o meu bloqueio (cliente) e as advertências da minha loja
+drop function if exists minhas_advertencias();
 create or replace function minhas_advertencias() returns json
 language plpgsql stable security definer set search_path = public as $$
 declare
-  c_total int;
-  c_ultima timestamptz;
   l_total int := 0;
   l_ultima timestamptz;
   minha uuid;
 begin
-  select total, ultima into c_total, c_ultima from advertencias_comprador(auth.uid());
   select id into minha from lojas where dono_id = auth.uid();
   if minha is not null then
     select total, ultima into l_total, l_ultima from advertencias_loja(minha);
   end if;
   return json_build_object(
-    'comprador', c_total, 'comprador_bloqueado_ate', bloqueado_ate(c_total, c_ultima),
+    'comprador_bloqueado_ate', comprador_bloqueado_ate(auth.uid()),
     'loja', l_total, 'loja_bloqueada_ate', bloqueado_ate(l_total, l_ultima));
 end $$;
-
-revoke execute on function advertencias_comprador(uuid) from public, anon, authenticated;
-revoke execute on function advertencias_loja(uuid) from public, anon, authenticated;
-grant execute on function loja_bloqueada(uuid) to authenticated;
 revoke execute on function minhas_advertencias() from public, anon;
 grant execute on function minhas_advertencias() to authenticated;
 
@@ -1174,6 +1169,41 @@ grant execute on function minhas_advertencias() to authenticated;
 drop policy if exists "ver lojas" on lojas;
 create policy "ver lojas" on lojas for select to authenticated
   using (dono_id = auth.uid() or (not oculta and not loja_bloqueada(id)));
+
+-- Pedidos às motas: bloqueados também durante os 30 dias
+create or replace function limitar_pedidos() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare
+  conta_nova boolean;
+  m motas;
+  ate timestamptz;
+begin
+  if new.comprador_id = new.mota_id then
+    raise exception 'Não podes fazer um pedido à tua própria mota';
+  end if;
+  ate := comprador_bloqueado_ate(new.comprador_id);
+  if ate is not null then
+    raise exception 'Não deste o código de uma reserva na loja. Só podes voltar a pedir gás a %.',
+      to_char(ate at time zone 'Africa/Luanda', 'DD/MM');
+  end if;
+  select * into m from motas where id = new.mota_id;
+  if m.id is null or m.oculta or not m.disponivel or m.actualizado_em < now() - interval '15 minutes' then
+    raise exception 'Esta mota não está disponível agora.';
+  end if;
+  if exists (select 1 from pedidos where comprador_id = new.comprador_id and estado in ('pendente', 'aceite')) then
+    raise exception 'Já tens um pedido em curso. Espera que termine ou cancela-o.';
+  end if;
+  if (select count(*) from pedidos where comprador_id = new.comprador_id and estado = 'cancelado'
+        and actualizado_em > now() - interval '24 hours') >= 3 then
+    raise exception 'Cancelaste muitos pedidos hoje. Tenta outra vez amanhã.';
+  end if;
+  select created_at > now() - interval '3 days' into conta_nova from auth.users where id = new.comprador_id;
+  if (select count(*) from pedidos where comprador_id = new.comprador_id and criado_em > now() - interval '24 hours')
+     >= (case when coalesce(conta_nova, true) then 3 else 10 end) then
+    raise exception 'Chegaste ao limite de pedidos por hoje.';
+  end if;
+  return new;
+end $$;
 
 -- ---------- Pedir ("Vou buscar") ----------
 -- O pedido nasce "aguarda" (o servidor decide o estado; ver preparar_reserva)
@@ -1188,7 +1218,6 @@ declare
   stock int;
   guardadas int;
   conta_nova boolean;
-  adv record;
   ate timestamptz;
   cancel_hoje int;
   ultimo_cancel timestamptz;
@@ -1204,12 +1233,11 @@ begin
     raise exception 'Já tens uma reserva activa. Levanta-a ou cancela-a primeiro.';
   end if;
 
-  -- 3 advertências: 7 dias sem reservar
-  select * into adv from advertencias_comprador(new.comprador_id);
-  ate := bloqueado_ate(adv.total, adv.ultima);
+  -- Não deu o código de uma reserva: 30 dias sem reservar
+  ate := comprador_bloqueado_ate(new.comprador_id);
   if ate is not null then
-    raise exception 'Tens % advertências por não ires buscar reservas. Podes voltar a reservar a %.',
-      adv.total, to_char(ate at time zone 'Africa/Luanda', 'DD/MM "às" HH24:MI');
+    raise exception 'Não deste o código de uma reserva na loja. Só podes voltar a reservar a %.',
+      to_char(ate at time zone 'Africa/Luanda', 'DD/MM');
   end if;
 
   -- Esperas depois de cancelar (dia de Luanda)
@@ -1245,7 +1273,6 @@ begin
   new.levantada_em := null;
   new.aceite_em := null;
   new.cancelada_em := null;
-  new.cheguei_em := null;
   return new;
 end $$;
 
@@ -1281,10 +1308,11 @@ begin
      or new.quantidade <> old.quantidade or new.desconto_kz <> old.desconto_kz or new.criado_em <> old.criado_em then
     raise exception 'Só o estado da reserva pode mudar';
   end if;
-  if sistema then return new; end if;
+  -- A equipa (Table Editor / SQL Editor, sem sessão da app) pode mudar tudo, ex.: perdoada
+  if sistema or coalesce(auth.role(), '') not in ('authenticated', 'anon') then return new; end if;
 
   if new.expira_em is distinct from old.expira_em or new.aceite_em is distinct from old.aceite_em
-     or new.cheguei_em is distinct from old.cheguei_em or new.cancelada_em is distinct from old.cancelada_em then
+     or new.perdoada is distinct from old.perdoada or new.cancelada_em is distinct from old.cancelada_em then
     raise exception 'Só o estado da reserva pode mudar';
   end if;
   if new.estado = old.estado then return new; end if;
@@ -1358,44 +1386,11 @@ end $$;
 revoke execute on function cancelar_reserva_loja(uuid) from public, anon;
 grant execute on function cancelar_reserva_loja(uuid) to authenticated;
 
--- ---------- O cliente chega: "Estou na loja" ----------
--- Só conta a menos de 150 m do local exacto da loja.
-create or replace function cheguei_a_loja(p_reserva uuid, p_lat double precision, p_lng double precision) returns int
-language plpgsql security definer set search_path = public as $$
-declare
-  r reservas;
-  ll lojas_local;
-  metros double precision;
-  nome_cliente text;
-begin
-  select * into r from reservas where id = p_reserva for update;
-  if r.id is null or r.comprador_id <> auth.uid() then raise exception 'Sem permissão'; end if;
-  if r.estado <> 'pendente' or r.expira_em <= now() then raise exception 'Esta reserva já terminou.'; end if;
-  select * into ll from lojas_local where loja_id = r.loja_id;
-  if ll.loja_id is null then raise exception 'A loja não tem local gravado.'; end if;
-
-  metros := 2 * 6371000 * asin(sqrt(
-    power(sin(radians(p_lat - ll.lat) / 2), 2)
-    + cos(radians(ll.lat)) * cos(radians(p_lat)) * power(sin(radians(p_lng - ll.lng) / 2), 2)));
-  if metros > 150 then
-    return round(metros)::int;   -- longe demais: a app diz a distância
-  end if;
-
-  if r.cheguei_em is null then
-    perform set_config('temgas.sistema', 'sim', true);
-    update reservas set cheguei_em = now() where id = p_reserva;
-    perform set_config('temgas.sistema', '', true);
-    select nome into nome_cliente from perfis where id = r.comprador_id;
-    perform enviar_push((select dono_id from lojas where id = r.loja_id), 'Cliente na loja 📍',
-      coalesce(nome_cliente, 'O cliente') || ' chegou. Pede-lhe o código e confirma na app.');
-  end if;
-  return 0;
-end $$;
-revoke execute on function cheguei_a_loja(uuid, double precision, double precision) from public, anon;
-grant execute on function cheguei_a_loja(uuid, double precision, double precision) to authenticated;
+-- "Estou na loja" foi retirado: vale só o código
+drop function if exists cheguei_a_loja(uuid, double precision, double precision);
 
 -- ---------- Levantar com o código ----------
--- Se o cliente tocou em "Estou na loja", a loja ainda tem 30 minutos depois da hora.
+-- A loja ainda pode escrever o código até 2 horas depois da hora (se a internet falhou).
 create or replace function confirmar_levantamento(p_codigo text) returns json
 language plpgsql security definer set search_path = public as $$
 declare
@@ -1411,7 +1406,7 @@ begin
 
   select rv.* into r from reservas rv join codigos_reserva c on c.reserva_id = rv.id
     where rv.loja_id = minha.id and rv.estado = 'pendente'
-      and (rv.expira_em > now() or (rv.cheguei_em is not null and rv.expira_em > now() - interval '30 minutes'))
+      and rv.expira_em > now() - interval '2 hours'
       and c.codigo = trim(coalesce(p_codigo, ''))
     for update of rv;
   if r.id is null then
@@ -1448,7 +1443,9 @@ begin
   elsif new.estado <> old.estado then
     if new.estado = 'pendente' then
       perform enviar_push(new.comprador_id, 'A loja confirmou ✅',
-        nome_loja || ' guardou ' || botijas || ' para ti durante 1 hora. Vê o caminho e o código na app.');
+        nome_loja || ' guardou ' || botijas || ' para ti. Dá o código na loja até às '
+        || to_char(new.expira_em at time zone 'Africa/Luanda', 'HH24:MI')
+        || ', senão ficas 30 dias sem usar o Tem Gás.');
     elsif new.estado = 'recusada' then
       perform enviar_push(new.comprador_id, 'A loja não confirmou',
         nome_loja || ' não tem ' || botijas || ' agora. Tenta outra loja no mapa.');
