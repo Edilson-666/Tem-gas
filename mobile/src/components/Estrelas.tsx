@@ -10,16 +10,17 @@ const AMARELO = '#E8A317';
 const decimal = (n: number) => n.toFixed(1).replace('.', ',');
 
 /** "★ 4,5 (12)" — ou "Sem avaliações". */
-export function NotaResumo({ nota, tamanho = 13 }: { nota?: Nota; tamanho?: number }) {
-  if (!nota || nota.total === 0) return <Text style={{ fontSize: tamanho, color: cores.cinza }}>Sem avaliações</Text>;
+export function NotaResumo({ nota, tamanho = 13, escuro }: { nota?: Nota; tamanho?: number; escuro?: boolean }) {
+  const cinza = escuro ? '#B4ADA6' : cores.cinza;
+  if (!nota || nota.total === 0) return <Text style={{ fontSize: tamanho, color: cinza }}>Sem avaliações</Text>;
   return (
     <View
       style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}
       accessibilityLabel={`${decimal(nota.media)} estrelas, ${nota.total} avaliações`}
     >
       <MaterialCommunityIcons name="star" size={tamanho + 3} color={AMARELO} />
-      <Text style={{ fontSize: tamanho, fontWeight: '700', color: cores.tinta }}>{decimal(nota.media)}</Text>
-      <Text style={{ fontSize: tamanho, color: cores.cinza }}> ({nota.total})</Text>
+      <Text style={{ fontSize: tamanho, fontWeight: '700', color: escuro ? '#FFFFFF' : cores.tinta }}>{decimal(nota.media)}</Text>
+      <Text style={{ fontSize: tamanho, color: cinza }}> ({nota.total})</Text>
     </View>
   );
 }
@@ -55,11 +56,11 @@ export function EscolherEstrelas({
 }
 
 /** Selo azul "Verificada". */
-export function SeloVerificada({ texto = 'Verificada' }: { texto?: string }) {
+export function SeloVerificada({ texto = 'Verificada', escuro }: { texto?: string; escuro?: boolean }) {
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-      <MaterialCommunityIcons name="check-decagram" size={16} color={cores.azul} />
-      <Text style={{ fontSize: 13, fontWeight: '700', color: cores.azulTexto }}>{texto}</Text>
+      <MaterialCommunityIcons name="check-decagram" size={16} color={escuro ? '#93C5FD' : cores.azul} />
+      <Text style={{ fontSize: 13, fontWeight: '700', color: escuro ? '#93C5FD' : cores.azulTexto }}>{texto}</Text>
     </View>
   );
 }

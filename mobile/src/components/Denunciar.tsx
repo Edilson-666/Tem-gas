@@ -17,7 +17,17 @@ const MOTIVOS = [
 type Motivo = (typeof MOTIVOS)[number][0];
 
 /** Link "Denunciar" com a janela de motivos. Com 3 denúncias de pessoas diferentes, o vendedor fica escondido. */
-export function Denunciar({ alvo, nome, autorId }: { alvo: { loja_id: string } | { mota_id: string }; nome: string; autorId: string }) {
+export function Denunciar({
+  alvo,
+  nome,
+  autorId,
+  escuro,
+}: {
+  alvo: { loja_id: string } | { mota_id: string };
+  nome: string;
+  autorId: string;
+  escuro?: boolean;
+}) {
   const insets = useSafeAreaInsets();
   const [aberto, setAberto] = useState(false);
   const [motivo, setMotivo] = useState<Motivo | null>(null);
@@ -55,14 +65,14 @@ export function Denunciar({ alvo, nome, autorId }: { alvo: { loja_id: string } |
   }
 
   if (estado === 'ja-feito') {
-    return <Text style={s.feito}>Já denunciaste {nome}. A equipa Tem Gás vai analisar.</Text>;
+    return <Text style={[s.feito, escuro && { color: '#B4ADA6' }]}>Já denunciaste {nome}. A equipa Tem Gás vai analisar.</Text>;
   }
 
   return (
     <>
       <Pressable accessibilityRole="button" onPress={() => setAberto(true)} style={s.link} hitSlop={6}>
-        <MaterialCommunityIcons name="flag-outline" size={18} color={cores.vermelho} />
-        <Text style={s.linkTexto}>Denunciar</Text>
+        <MaterialCommunityIcons name="flag-outline" size={18} color={escuro ? '#FCA5A5' : cores.vermelho} />
+        <Text style={[s.linkTexto, escuro && { color: '#FCA5A5' }]}>Denunciar</Text>
       </Pressable>
 
       <Modal visible={aberto} transparent animationType="slide" statusBarTranslucent navigationBarTranslucent onRequestClose={() => setAberto(false)}>

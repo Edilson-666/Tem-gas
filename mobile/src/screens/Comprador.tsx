@@ -14,10 +14,11 @@ import { distanciaMetros, formatarDistancia, formatarDuracao, formatarPreco, haQ
 import { COR_GAS, TAMANHOS, gas, nomeGas, reservaActiva, reservaAguarda, temGas, type Coordenada, type Loja, type Mota, type Tamanho } from '../lib/tipos';
 import { Pino } from '../components/Pino';
 import { Mapa, type MapaRef } from '../components/Mapa';
-import { Cabecalho } from '../components/Tema';
+import { StatusBar } from 'expo-status-bar';
+import { BotaoNeblina, FundoNeblina, neblina } from '../components/TemaNeblina';
 import { EscolherEstrelas, NotaResumo, SeloVerificada } from '../components/Estrelas';
 import { Denunciar } from '../components/Denunciar';
-import { Aviso, Botao, Contador, Etiqueta, cores } from '../components/ui';
+import { Aviso, Etiqueta, cores } from '../components/ui';
 
 type Filtro = 'todos' | 'lojas' | 'motas';
 /** aprox: só se conhece a zona da loja (o local exacto aparece depois de "Vou buscar"). */
@@ -260,15 +261,18 @@ export default function Comprador() {
 
 
   return (
-    <View style={{ flex: 1, backgroundColor: cores.fundo }}>
+    <View style={{ flex: 1, backgroundColor: neblina.fundo }}>
+      <StatusBar style="light" />
       {/* Cabeçalho */}
-      <Cabecalho estilo={{ gap: 12, paddingBottom: 14, borderBottomLeftRadius: 0, borderBottomRightRadius: 0 }}>
-        <View style={s.linha}>
-          <View style={[s.linha, { gap: 10 }]}>
-            <View style={s.logo}>
-              <MaterialCommunityIcons name="gas-cylinder" size={20} color={cores.laranja} />
-            </View>
-            <Text style={s.marca}>Tem Gás</Text>
+      <View style={[s.cabecalho, { paddingTop: insets.top + 12 }]}>
+        <FundoNeblina />
+        <View style={[s.linha, { gap: 10, justifyContent: 'flex-start' }]}>
+          <Image source={require('../../assets/icon.png')} style={s.logo} accessible={false} />
+          <View style={{ flex: 1 }}>
+            <Text style={s.marca} accessibilityRole="header">
+              Tem Gás
+            </Text>
+            <Text style={s.cinza}>Gás perto de ti, agora</Text>
           </View>
         </View>
         <View style={[s.linha, { gap: 8, justifyContent: 'flex-start' }]}>
@@ -286,14 +290,14 @@ export default function Comprador() {
                 accessibilityRole="button"
                 accessibilityState={{ selected: activo }}
                 onPress={() => setFiltro(id)}
-                style={[s.chip, activo && { backgroundColor: '#FFFFFF', borderColor: '#FFFFFF' }]}
+                style={[s.chip, activo && { backgroundColor: neblina.laranja, borderColor: neblina.laranja }]}
               >
-                <Text style={[s.chipTexto, activo && { color: cores.laranja }]}>{rotulo}</Text>
+                <Text style={s.chipTexto}>{rotulo}</Text>
               </Pressable>
             );
           })}
         </View>
-      </Cabecalho>
+      </View>
 
       {/* Mapa */}
       <View style={{ flex: 1 }}>
@@ -325,6 +329,7 @@ export default function Comprador() {
 
       {/* Painel de baixo */}
       <View style={s.painel}>
+        <FundoNeblina />
         <ScrollView contentContainerStyle={{ padding: 20, gap: 12, paddingBottom: insets.bottom + 24 }}>
           {erroLocalizacao && <Aviso tipo="erro">{erroLocalizacao}</Aviso>}
 
@@ -344,7 +349,7 @@ export default function Comprador() {
                 {new Date(aguarda.expira_em).toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' })}). O local e o código
                 aparecem quando a loja aceitar.
               </Aviso>
-              <Botao titulo="Cancelar pedido" variante="perigo" onPress={() => cancelarReserva(aguarda.id)} />
+              <BotaoNeblina titulo="Cancelar pedido" variante="perigo" onPress={() => cancelarReserva(aguarda.id)} />
             </View>
           )}
           {fimRecente && <Aviso tipo="erro">{fimRecente}</Aviso>}
@@ -388,7 +393,7 @@ export default function Comprador() {
                     : 'A calcular o caminho…'}
               </Text>
               {posReserva && (
-                <Botao
+                <BotaoNeblina
                   titulo="Abrir caminho no Google Maps"
                   variante="contorno"
                   estilo={{ alignSelf: 'stretch', marginTop: 6 }}
@@ -396,8 +401,8 @@ export default function Comprador() {
                 />
               )}
               <View style={[s.linha, { gap: 10, alignSelf: 'stretch', marginTop: 6 }]}>
-                <Botao titulo="Ver loja" variante="contorno" estilo={{ flex: 1 }} onPress={() => setSeleccionado(reserva.loja_id)} />
-                <Botao titulo="Cancelar" variante="perigo" estilo={{ flex: 1 }} onPress={() => cancelarReserva(reserva.id)} />
+                <BotaoNeblina titulo="Ver loja" variante="contorno" estilo={{ flex: 1 }} onPress={() => setSeleccionado(reserva.loja_id)} />
+                <BotaoNeblina titulo="Cancelar" variante="perigo" estilo={{ flex: 1 }} onPress={() => cancelarReserva(reserva.id)} />
               </View>
             </View>
           )}
@@ -435,17 +440,17 @@ export default function Comprador() {
               )}
               <View style={[s.linha, { gap: 10 }]}>
                 {pedidoActivo.estado === 'aceite' && motoqueiro?.telefone && (
-                  <Botao
+                  <BotaoNeblina
                     titulo="Ligar"
                     variante="contorno"
                     estilo={{ flex: 1 }}
                     onPress={() => Linking.openURL(`tel:${motoqueiro.telefone}`)}
                   />
                 )}
-                <Botao titulo="Cancelar pedido" variante="perigo" estilo={{ flex: 1 }} onPress={() => mudarEstado('cancelado')} />
+                <BotaoNeblina titulo="Cancelar pedido" variante="perigo" estilo={{ flex: 1 }} onPress={() => mudarEstado('cancelado')} />
               </View>
               {pedidoActivo.estado === 'aceite' && (
-                <Botao titulo="Recebi o gás" variante="verde" onPress={() => mudarEstado('entregue')} />
+                <BotaoNeblina titulo="Recebi o gás" variante="verde" onPress={() => mudarEstado('entregue')} />
               )}
             </View>
           )}
@@ -485,7 +490,7 @@ export default function Comprador() {
                     <View style={[s.linha, { justifyContent: 'flex-start', gap: 6 }]}>
                       <Text style={s.itemNome}>{i.nome}</Text>
                       {i.dados.verificada && (
-                        <MaterialCommunityIcons name="check-decagram" size={16} color={cores.azul} accessibilityLabel="Verificada" />
+                        <MaterialCommunityIcons name="check-decagram" size={16} color={neblina.azulClaro} accessibilityLabel="Verificada" />
                       )}
                     </View>
                     <View style={[s.linha, { justifyContent: 'flex-start', gap: 6 }]}>
@@ -493,7 +498,7 @@ export default function Comprador() {
                         {i.tipo === 'loja' ? 'Loja' : 'Mota'}
                         {i.distancia != null ? ` · ${i.aprox ? '~' : ''}${formatarDistancia(i.distancia)}` : ''} ·
                       </Text>
-                      <NotaResumo nota={notas.get(i.id)} />
+                      <NotaResumo nota={notas.get(i.id)} escuro />
                     </View>
                   </View>
                   <View style={{ alignItems: 'flex-end', gap: 4 }}>
@@ -517,7 +522,7 @@ export default function Comprador() {
                   onPress={() => setSeleccionado(null)}
                   style={s.voltar}
                 >
-                  <MaterialCommunityIcons name="chevron-left" size={24} color={cores.tinta} />
+                  <MaterialCommunityIcons name="chevron-left" size={24} color={neblina.texto} />
                 </Pressable>
                 <View style={{ flex: 1 }}>
                   <Text style={s.titulo}>{item.nome}</Text>
@@ -527,8 +532,8 @@ export default function Comprador() {
                     {haQuantoTempo(item.dados.actualizado_em)}
                   </Text>
                   <View style={[s.linha, { justifyContent: 'flex-start', gap: 12, marginTop: 4 }]}>
-                    <NotaResumo nota={notas.get(item.id)} tamanho={14} />
-                    {item.dados.verificada && <SeloVerificada />}
+                    <NotaResumo nota={notas.get(item.id)} tamanho={14} escuro />
+                    {item.dados.verificada && <SeloVerificada escuro />}
                   </View>
                 </View>
                 <Etiqueta temGas={temGas(item.dados)} />
@@ -536,8 +541,8 @@ export default function Comprador() {
 
               {item.tipo === 'loja' && item.aprox && item.dados.dono_id !== meuId && (
                 <View style={s.zonaAviso}>
-                  <MaterialCommunityIcons name="map-marker-question-outline" size={22} color={cores.laranjaEscuro} />
-                  <Text style={[s.codigoTexto, { flex: 1, textAlign: 'left', color: cores.laranjaEscuro }]}>
+                  <MaterialCommunityIcons name="map-marker-question-outline" size={22} color={neblina.laranjaClaro} />
+                  <Text style={[s.codigoTexto, { flex: 1, textAlign: 'left', color: neblina.laranjaClaro }]}>
                     No mapa vês só a zona da loja. O local exacto, a foto e o caminho aparecem quando tocares em "Vou buscar".
                   </Text>
                 </View>
@@ -558,14 +563,14 @@ export default function Comprador() {
                       accessibilityRole="radio"
                       accessibilityState={{ selected: escolhido }}
                       onPress={() => setTamanho(t)}
-                      style={[s.tamanho, escolhido && { borderColor: cores.laranja, borderWidth: 2 }]}
+                      style={[s.tamanho, escolhido && { borderColor: neblina.laranja, borderWidth: 2, backgroundColor: 'rgba(234,88,12,0.16)' }]}
                     >
                       <View style={s.linha}>
                         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 }}>
                           <View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: COR_GAS[t] }} />
                           <Text style={s.itemNome}>{nomeGas(t)}</Text>
                         </View>
-                        <Text style={{ fontSize: 12, fontWeight: '600', color: stock > 0 ? cores.verdeTexto : cores.vermelho }}>
+                        <Text style={{ fontSize: 12, fontWeight: '600', color: stock > 0 ? neblina.verdeClaro : neblina.vermelhoClaro }}>
                           {stock > 0 ? 'Tem' : 'Acabou'}
                         </Text>
                       </View>
@@ -593,8 +598,7 @@ export default function Comprador() {
                     !reserva &&
                     !aguarda && (
                       <>
-                        <Contador
-                          rotulo="Botijas"
+                        <ContadorEscuro
                           valor={quantidade}
                           onChange={(n) =>
                             setQuantidade(
@@ -602,7 +606,7 @@ export default function Comprador() {
                             )
                           }
                         />
-                        <Botao
+                        <BotaoNeblina
                           titulo={`Vou buscar · ${quantidade}× ${gas(tamanho)}`}
                           onPress={() => vouBuscar(item.dados)}
                           carregando={aReservar}
@@ -625,7 +629,7 @@ export default function Comprador() {
                 <Aviso tipo="info">É a tua mota: é assim que os clientes te vêem no mapa. Não podes fazer pedidos a ti próprio.</Aviso>
               )}
               {item.tipo === 'mota' && item.id !== meuId && temGas(item.dados) && !pedidoActivo && (
-                <Botao
+                <BotaoNeblina
                   titulo={`Pedir botija de ${gas(tamanho)}`}
                   onPress={() => pedirMota(item.dados)}
                   carregando={aPedir}
@@ -647,6 +651,7 @@ export default function Comprador() {
                   alvo={item.tipo === 'loja' ? { loja_id: item.id } : { mota_id: item.id }}
                   nome={item.nome}
                   autorId={meuId}
+                  escuro
                 />
               )}
             </>
@@ -657,47 +662,102 @@ export default function Comprador() {
   );
 }
 
+/** − / + escuro para escolher quantas botijas (1 a 3). */
+function ContadorEscuro({ valor, onChange }: { valor: number; onChange: (n: number) => void }) {
+  return (
+    <View style={s.contador}>
+      <Text style={{ flex: 1, fontSize: 16, fontWeight: '700', color: neblina.texto }}>Botijas</Text>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Menos uma botija"
+        onPress={() => onChange(valor - 1)}
+        style={[s.contadorBotao, { backgroundColor: 'rgba(255,255,255,0.08)', borderWidth: 1, borderColor: neblina.borda }]}
+      >
+        <Text style={{ fontSize: 22, color: neblina.texto }}>−</Text>
+      </Pressable>
+      <Text style={s.contadorValor}>{valor}</Text>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Mais uma botija"
+        onPress={() => onChange(valor + 1)}
+        style={[s.contadorBotao, { backgroundColor: neblina.laranja }]}
+      >
+        <Text style={{ fontSize: 22, color: '#FFFFFF' }}>+</Text>
+      </Pressable>
+    </View>
+  );
+}
+
 const s = StyleSheet.create({
   linha: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  logo: { width: 36, height: 36, borderRadius: 10, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' },
-  marca: { fontSize: 22, fontWeight: '800', color: '#FFFFFF' },
+  cabecalho: { gap: 12, paddingHorizontal: 20, paddingBottom: 14, overflow: 'hidden', backgroundColor: neblina.fundo },
+  logo: { width: 44, height: 44, borderRadius: 12 },
+  marca: { fontSize: 22, fontWeight: '800', color: neblina.texto },
   chip: {
     minHeight: 44,
     paddingHorizontal: 16,
     borderRadius: 22,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.7)',
-    backgroundColor: 'rgba(255,255,255,0.15)',
+    borderColor: 'rgba(253,186,116,0.45)',
+    backgroundColor: 'rgba(30,35,46,0.7)',
     justifyContent: 'center',
   },
   chipTexto: { fontSize: 14, fontWeight: '700', color: '#FFFFFF' },
   painel: {
     height: '45%',
-    backgroundColor: '#FFF8F2',
-    borderTopWidth: 4,
-    borderColor: cores.laranja,
+    backgroundColor: neblina.fundo,
+    borderTopWidth: 3,
+    borderColor: neblina.laranja,
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
     marginTop: -16,
+    overflow: 'hidden',
     elevation: 8,
     shadowColor: '#000',
-    shadowOpacity: 0.08,
+    shadowOpacity: 0.3,
     shadowRadius: 12,
   },
-  titulo: { fontSize: 20, fontWeight: '700', color: cores.tinta },
-  cinza: { fontSize: 13, color: cores.cinza },
-  itemLista: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8, borderBottomWidth: 1, borderColor: '#EFECE6' },
-  itemNome: { fontSize: 15, fontWeight: '600', color: cores.tinta },
-  voltar: { width: 44, height: 44, borderRadius: 12, borderWidth: 1, borderColor: '#D5D0C6', alignItems: 'center', justifyContent: 'center' },
-  foto: { width: '100%', height: 160, borderRadius: 12, backgroundColor: cores.linha },
-  codigo: { backgroundColor: '#FFFFFF', borderWidth: 2, borderColor: cores.laranja, borderRadius: 16, padding: 14, alignItems: 'center', gap: 4 },
-  codigoRotulo: { fontSize: 13, fontWeight: '700', color: cores.laranjaEscuro, textTransform: 'uppercase', letterSpacing: 0.5 },
-  codigoNumero: { fontSize: 40, fontWeight: '800', color: cores.tinta, letterSpacing: 6 },
-  codigoTexto: { fontSize: 13, lineHeight: 18, color: cores.cinza, textAlign: 'center' },
-  bonus: { backgroundColor: '#FFF4E5', borderRadius: 14, padding: 12, borderWidth: 1, borderColor: '#F5C98B', gap: 2 },
-  bonusTitulo: { fontSize: 16, fontWeight: '800', color: '#7A3A06' },
-  bonusTexto: { fontSize: 14, fontWeight: '700', color: '#7A3A06' },
-  bonusChip: { fontSize: 12, fontWeight: '800', color: '#7A3A06', backgroundColor: '#FFF4E5', borderRadius: 10, paddingHorizontal: 8, paddingVertical: 2, overflow: 'hidden' },
+  titulo: { fontSize: 20, fontWeight: '700', color: neblina.texto },
+  cinza: { fontSize: 13, color: neblina.suave },
+  itemLista: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    padding: 12,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: neblina.borda,
+    backgroundColor: neblina.cartao,
+  },
+  itemNome: { fontSize: 15, fontWeight: '600', color: neblina.texto },
+  voltar: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: neblina.borda,
+    backgroundColor: 'rgba(255,255,255,0.06)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  foto: { width: '100%', height: 160, borderRadius: 12, backgroundColor: 'rgba(255,255,255,0.08)' },
+  codigo: { backgroundColor: neblina.cartao, borderWidth: 2, borderColor: neblina.laranja, borderRadius: 16, padding: 14, alignItems: 'center', gap: 4 },
+  codigoRotulo: { fontSize: 13, fontWeight: '700', color: neblina.laranjaClaro, textTransform: 'uppercase', letterSpacing: 0.5 },
+  codigoNumero: { fontSize: 40, fontWeight: '800', color: neblina.texto, letterSpacing: 6 },
+  codigoTexto: { fontSize: 13, lineHeight: 18, color: neblina.suave, textAlign: 'center' },
+  bonus: { backgroundColor: 'rgba(234,88,12,0.18)', borderRadius: 14, padding: 12, borderWidth: 1, borderColor: 'rgba(253,186,116,0.5)', gap: 2 },
+  bonusTitulo: { fontSize: 16, fontWeight: '800', color: neblina.laranjaClaro },
+  bonusTexto: { fontSize: 14, fontWeight: '700', color: neblina.laranjaClaro },
+  bonusChip: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: neblina.laranjaClaro,
+    backgroundColor: 'rgba(234,88,12,0.22)',
+    borderRadius: 10,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    overflow: 'hidden',
+  },
   zona: {
     width: 76,
     height: 76,
@@ -710,7 +770,28 @@ const s = StyleSheet.create({
     justifyContent: 'center',
   },
   zonaSeleccionada: { backgroundColor: 'rgba(234,88,12,0.3)', borderColor: cores.laranja },
-  zonaAviso: { flexDirection: 'row', gap: 10, alignItems: 'center', backgroundColor: cores.laranjaClaro, borderRadius: 12, padding: 12 },
-  cartao: { borderWidth: 1, borderColor: cores.linha, borderRadius: 14, padding: 14, gap: 8 },
-  tamanho: { flex: 1, borderWidth: 1, borderColor: cores.linha, borderRadius: 12, padding: 12, gap: 4 },
+  zonaAviso: {
+    flexDirection: 'row',
+    gap: 10,
+    alignItems: 'center',
+    backgroundColor: 'rgba(234,88,12,0.14)',
+    borderWidth: 1,
+    borderColor: 'rgba(253,186,116,0.35)',
+    borderRadius: 12,
+    padding: 12,
+  },
+  cartao: { borderWidth: 1, borderColor: neblina.borda, backgroundColor: neblina.cartao, borderRadius: 14, padding: 14, gap: 8 },
+  tamanho: { flex: 1, borderWidth: 1, borderColor: neblina.borda, backgroundColor: neblina.cartao, borderRadius: 12, padding: 12, gap: 4 },
+  contador: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    padding: 12,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: neblina.borda,
+    backgroundColor: neblina.cartao,
+  },
+  contadorBotao: { width: 44, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  contadorValor: { minWidth: 28, textAlign: 'center', fontSize: 20, fontWeight: '800', color: neblina.texto },
 });
