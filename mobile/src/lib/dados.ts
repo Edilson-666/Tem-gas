@@ -94,7 +94,7 @@ export function usePedidos(campo: 'comprador_id' | 'mota_id', id: string | undef
       .order('criado_em', { ascending: false })
       .then(({ data }) => data && setPedidos(data as Pedido[]));
     const canal = supabase
-      .channel(`pedidos-${campo}-${id}`)
+      .channel(`pedidos-${campo}-${id}-${Math.random().toString(36).slice(2, 8)}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'pedidos', filter: `${campo}=eq.${id}` }, (p) => {
         if (p.eventType === 'DELETE') return;
         setPedidos((l) => substituir(l, p.new as Pedido).sort((a, b) => b.criado_em.localeCompare(a.criado_em)));
@@ -213,7 +213,7 @@ export function useReservas(campo: 'comprador_id' | 'loja_id', id: string | unde
       .order('criado_em', { ascending: false })
       .then(({ data }) => data && setReservas(data as Reserva[]));
     const canal = supabase
-      .channel(`reservas-${campo}-${id}`)
+      .channel(`reservas-${campo}-${id}-${Math.random().toString(36).slice(2, 8)}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'reservas', filter: `${campo}=eq.${id}` }, (p) => {
         if (p.eventType === 'DELETE') return;
         setReservas((l) => substituir(l, p.new as Reserva).sort((a, b) => b.criado_em.localeCompare(a.criado_em)));

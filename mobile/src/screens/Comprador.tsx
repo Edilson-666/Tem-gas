@@ -12,7 +12,6 @@ import { distanciaMetros, formatarDistancia, formatarDuracao, formatarPreco, haQ
 import { reservaActiva, reservaAguarda, temGas, type Coordenada, type Loja, type Mota, type Tamanho } from '../lib/tipos';
 import { Pino } from '../components/Pino';
 import { Mapa, type MapaRef } from '../components/Mapa';
-import { MenuPerfil } from '../components/MenuPerfil';
 import { Cabecalho } from '../components/Tema';
 import { EscolherEstrelas, NotaResumo, SeloVerificada } from '../components/Estrelas';
 import { Denunciar } from '../components/Denunciar';
@@ -286,7 +285,6 @@ export default function Comprador() {
             </View>
             <Text style={s.marca}>Tem Gás</Text>
           </View>
-          <MenuPerfil corIcone="#FFFFFF" />
         </View>
         <View style={[s.linha, { gap: 8, justifyContent: 'flex-start' }]}>
           {(

@@ -13,7 +13,6 @@ import { CampoPreco } from '../components/CampoPreco';
 import { Mapa, type MapaRef } from '../components/Mapa';
 import { AMinhaReputacao } from '../components/Estrelas';
 import { Cabecalho, Fundo } from '../components/Tema';
-import { MenuPerfil } from '../components/MenuPerfil';
 
 export default function Motoqueiro() {
   const { sessao, perfil } = useSessao();
@@ -165,7 +164,6 @@ export default function Motoqueiro() {
                 {disponivel ? 'Disponível' : 'Offline'}
               </Text>
             </Pressable>
-            <MenuPerfil corIcone="#FFFFFF" />
           </View>
         </View>
       </Cabecalho>

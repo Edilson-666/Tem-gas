@@ -91,9 +91,36 @@ const notaTexto = (n?: { media: number; total: number } | null) =>
  * `aparencia`: "icone" para o canto do cabeçalho, "botao" para um botão largo.
  */
 export function MenuPerfil({ aparencia = 'icone', corIcone = cores.cinza }: { aparencia?: 'icone' | 'botao'; corIcone?: string }) {
+  const [aberto, setAberto] = useState(false);
+  return (
+    <>
+      {aparencia === 'icone' ? (
+        <Pressable accessibilityRole="button" accessibilityLabel="Abrir o meu perfil" onPress={() => setAberto(true)} hitSlop={10} style={s.icone}>
+          <MaterialCommunityIcons name="account-circle" size={28} color={corIcone} />
+        </Pressable>
+      ) : (
+        <Botao titulo="O meu perfil" variante="contorno" onPress={() => setAberto(true)} />
+      )}
+      <Modal
+        visible={aberto}
+        animationType="slide"
+        statusBarTranslucent
+        navigationBarTranslucent
+        onRequestClose={() => setAberto(false)}
+      >
+        {aberto && <PerfilConteudo onFechar={() => setAberto(false)} />}
+      </Modal>
+    </>
+  );
+}
+
+/**
+ * O conteúdo do perfil. Usado no separador "Perfil" da barra de baixo e no ecrã inteiro de MenuPerfil.
+ * `onFechar`: mostra o botão ✕ (no ecrã inteiro).
+ */
+export function PerfilConteudo({ onFechar }: { onFechar?: () => void }) {
   const { sessao, perfil, mudarPapel, sair, apagarConta, recarregarPerfil } = useSessao();
   const insets = useSafeAreaInsets();
-  const [aberto, setAberto] = useState(false);
   const [resumo, setResumo] = useState<Resumo | null>(null);
   const [painel, setPainel] = useState<'dados' | 'papel' | null>(null);
   const [aMudar, setAMudar] = useState<Papel | null>(null);
@@ -107,20 +134,14 @@ export function MenuPerfil({ aparencia = 'icone', corIcone = cores.cinza }: { ap
   const papel = perfil?.papel ?? 'comprador';
 
   useEffect(() => {
-    if (!aberto || !id) return;
+    if (!id) return;
     let cancelado = false;
     setResumo(null);
     carregarResumo(id, papel).then((r) => !cancelado && setResumo(r));
     return () => {
       cancelado = true;
     };
-  }, [aberto, id, papel]);
-
-  function abrir() {
-    setPainel(null);
-    setErro(null);
-    setAberto(true);
-  }
+  }, [id, papel]);
 
   function abrirDados() {
     setNome(perfil?.nome ?? '');
@@ -150,7 +171,7 @@ export function MenuPerfil({ aparencia = 'icone', corIcone = cores.cinza }: { ap
     const e = await mudarPapel(p);
     setAMudar(null);
     if (e) setErro(`Não foi possível mudar: ${e}`);
-    else setAberto(false);
+    else onFechar?.();
   }
 
   function confirmarApagar() {
@@ -168,7 +189,7 @@ export function MenuPerfil({ aparencia = 'icone', corIcone = cores.cinza }: { ap
             const e = await apagarConta();
             setAApagar(false);
             if (e) setErro(`Não foi possível apagar a conta: ${e}`);
-            else setAberto(false);
+            else onFechar?.();
           },
         },
       ],
@@ -248,33 +269,19 @@ export function MenuPerfil({ aparencia = 'icone', corIcone = cores.cinza }: { ap
   const paginaWeb = (p: string) => WebBrowser.openBrowserAsync(`${PAGINAS}/${p}`).catch(() => {});
 
   return (
-    <>
-      {aparencia === 'icone' ? (
-        <Pressable accessibilityRole="button" accessibilityLabel="Abrir o meu perfil" onPress={abrir} hitSlop={10} style={s.icone}>
-          <MaterialCommunityIcons name="account-circle" size={28} color={corIcone} />
-        </Pressable>
-      ) : (
-        <Botao titulo="O meu perfil" variante="contorno" onPress={abrir} />
-      )}
-
-      <Modal
-        visible={aberto}
-        animationType="slide"
-        statusBarTranslucent
-        navigationBarTranslucent
-        onRequestClose={() => setAberto(false)}
-      >
         <View style={s.ecra}>
           <StatusBar style="light" />
-          <ScrollView contentContainerStyle={{ paddingTop: insets.top + 8, paddingBottom: insets.bottom + 24 }}>
+          <ScrollView contentContainerStyle={{ paddingTop: insets.top + 8, paddingBottom: (onFechar ? insets.bottom : 0) + 24 }}>
             {/* Topo */}
             <View style={s.topo}>
               <Text style={s.tituloEcra} accessibilityRole="header">
                 Perfil
               </Text>
-              <Pressable accessibilityRole="button" accessibilityLabel="Fechar o perfil" onPress={() => setAberto(false)} hitSlop={8} style={s.fechar}>
-                <MaterialCommunityIcons name="close" size={22} color="#FFFFFF" />
-              </Pressable>
+              {onFechar && (
+                <Pressable accessibilityRole="button" accessibilityLabel="Fechar o perfil" onPress={onFechar} hitSlop={8} style={s.fechar}>
+                  <MaterialCommunityIcons name="close" size={22} color="#FFFFFF" />
+                </Pressable>
+              )}
             </View>
 
             {/* Cartão Tem Gás */}
@@ -387,7 +394,7 @@ export function MenuPerfil({ aparencia = 'icone', corIcone = cores.cinza }: { ap
                   perigo
                   semSeta
                   onPress={() => {
-                    setAberto(false);
+                    onFechar?.();
                     sair();
                   }}
                 />
@@ -402,8 +409,6 @@ export function MenuPerfil({ aparencia = 'icone', corIcone = cores.cinza }: { ap
             </View>
           </ScrollView>
         </View>
-      </Modal>
-    </>
   );
 }
 

@@ -16,6 +16,7 @@ import { CampoPreco } from '../components/CampoPreco';
 import { AMinhaReputacao } from '../components/Estrelas';
 import { Cabecalho, Fundo, TituloCabecalho } from '../components/Tema';
 import { MenuPerfil } from '../components/MenuPerfil';
+import { useMudarSeparador } from '../components/BarraInferior';
 
 /** Tira ou escolhe uma foto e envia-a para o Storage. Devolve o caminho do ficheiro (a foto não é pública). */
 async function escolherEEnviarFoto(dono: string, origem: 'camera' | 'galeria'): Promise<string | null> {
@@ -165,14 +166,11 @@ function PainelLoja(props: { loja: Loja; onMudou: (l: Loja) => void }) {
     <View style={{ flex: 1, backgroundColor: cores.fundo }}>
       <Fundo />
       <Cabecalho>
-        <View style={s.linha}>
-          <TituloCabecalho titulo={loja.nome} subtitulo="Painel do vendedor" />
-          <MenuPerfil corIcone="#FFFFFF" />
-        </View>
+        <TituloCabecalho titulo={loja.nome} subtitulo="Painel do vendedor" />
       </Cabecalho>
       <ScrollView contentContainerStyle={[s.conteudo, { paddingBottom: insets.bottom + 24 }]}>
 
-        <ClientesTemGas loja={loja} />
+        <AvisoReservas lojaId={loja.id} />
 
         <AMinhaReputacao alvoId={loja.id} verificada={loja.verificada} quem="loja" />
 
@@ -270,7 +268,7 @@ function SeleccionarFoto(props: { dono: string; foto: string | null; onFoto: (ur
 /* ------------------------------------------------------------------ */
 
 /** Clientes que vêm pelo Tem Gás: confirmar o código no balcão, quem vem a caminho e o contador. */
-function ClientesTemGas({ loja }: { loja: Loja }) {
+export function ClientesTemGas({ loja }: { loja: Loja }) {
   const reservas = useReservas('loja_id', loja.id);
   const activas = reservas.filter(reservaActiva);
   const paraConfirmar = reservas.filter(reservaAguarda);
@@ -382,6 +380,30 @@ function ClientesTemGas({ loja }: { loja: Loja }) {
       ) : (
         activas.map((r) => <ClienteACaminho key={r.id} reserva={r} />)
       )}
+    </View>
+  );
+}
+
+/** Na loja: quantos pedidos esperam resposta e quantos clientes vêm a caminho, com atalho para Reservas. */
+function AvisoReservas({ lojaId }: { lojaId: string }) {
+  const reservas = useReservas('loja_id', lojaId);
+  const mudarSeparador = useMudarSeparador();
+  const porConfirmar = reservas.filter(reservaAguarda).length;
+  const aCaminho = reservas.filter(reservaActiva).length;
+  const texto =
+    porConfirmar > 0
+      ? `🔔 ${porConfirmar} pedido(s) "Vou buscar" à espera da tua resposta (5 minutos).`
+      : aCaminho > 0
+        ? `🚶 ${aCaminho} cliente(s) a caminho. Confirma o código quando chegarem.`
+        : 'Pedidos "Vou buscar", códigos e histórico estão em Reservas.';
+  return (
+    <View style={[s.cartao, { padding: 14, gap: 10 }, porConfirmar > 0 && { borderColor: cores.laranja, borderWidth: 2 }]}>
+      <Text style={{ fontSize: 15, fontWeight: porConfirmar > 0 ? '700' : '500', color: cores.tinta }}>{texto}</Text>
+      <Botao
+        titulo={porConfirmar > 0 ? 'Responder agora' : 'Abrir Reservas'}
+        variante={porConfirmar > 0 ? 'principal' : 'contorno'}
+        onPress={() => mudarSeparador('reservas')}
+      />
     </View>
   );
 }
