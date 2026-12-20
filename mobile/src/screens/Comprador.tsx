@@ -57,6 +57,7 @@ export default function Comprador() {
   const [quantidade, setQuantidade] = useState(1);
   const [erroReserva, setErroReserva] = useState<string | null>(null);
   const [podeAvaliar, setPodeAvaliar] = useState(false);
+  const [painelGrande, setPainelGrande] = useState(false);
 
   // Pedido em curso (o mais recente pendente/aceite) ou que acabou de terminar
   const pedido = pedidos[0];
@@ -151,6 +152,9 @@ export default function Comprador() {
     (i) => filtro === 'todos' || (filtro === 'lojas' && i.tipo === 'loja') || (filtro === 'motas' && i.tipo === 'mota'),
   );
   const item = itens.find((i) => i.id === seleccionado) ?? null;
+  // Lista pequena para o mapa ter espaço; maior quando há uma loja aberta, reserva ou pedido
+  const haCartao = !!(item || reserva || aguarda || pedidoActivo || fimRecente);
+  const alturaPainel = painelGrande ? '68%' : haCartao ? '50%' : '34%';
   const motaDoPedido = pedidoActivo ? motas.find((m) => m.id === pedidoActivo.mota_id) : undefined;
   const motoqueiro = usePerfilBasico(pedidoActivo?.mota_id);
 
@@ -264,18 +268,11 @@ export default function Comprador() {
     <View style={{ flex: 1, backgroundColor: neblina.fundo }}>
       <StatusBar style="light" />
       {/* Cabeçalho */}
-      <View style={[s.cabecalho, { paddingTop: insets.top + 12 }]}>
+      <View style={[s.cabecalho, { paddingTop: insets.top + 8 }]}>
         <FundoNeblina />
-        <View style={[s.linha, { gap: 10, justifyContent: 'flex-start' }]}>
-          <Image source={require('../../assets/icon.png')} style={s.logo} accessible={false} />
-          <View style={{ flex: 1 }}>
-            <Text style={s.marca} accessibilityRole="header">
-              Tem Gás
-            </Text>
-            <Text style={s.cinza}>Gás perto de ti, agora</Text>
-          </View>
-        </View>
+        {/* Logo e filtros numa só linha, para o mapa ter mais espaço */}
         <View style={[s.linha, { gap: 8, justifyContent: 'flex-start' }]}>
+          <Image source={require('../../assets/icon.png')} style={s.logo} accessibilityLabel="Tem Gás" />
           {(
             [
               ['todos', 'Todos'],
@@ -328,9 +325,20 @@ export default function Comprador() {
       </View>
 
       {/* Painel de baixo */}
-      <View style={s.painel}>
+      <View style={[s.painel, { height: alturaPainel }]}>
         <FundoNeblina />
-        <ScrollView contentContainerStyle={{ padding: 20, gap: 12, paddingBottom: insets.bottom + 24 }}>
+        {/* Puxador: aumenta ou diminui a lista (o mapa fica com o resto) */}
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={painelGrande ? 'Diminuir a lista e ver mais mapa' : 'Aumentar a lista'}
+          onPress={() => setPainelGrande((g) => !g)}
+          style={s.puxador}
+          hitSlop={6}
+        >
+          <View style={s.puxadorBarra} />
+          <MaterialCommunityIcons name={painelGrande ? 'chevron-down' : 'chevron-up'} size={20} color={neblina.suave} />
+        </Pressable>
+        <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 0, gap: 12, paddingBottom: 20 }}>
           {erroLocalizacao && <Aviso tipo="erro">{erroLocalizacao}</Aviso>}
 
           {advertencias?.comprador_bloqueado_ate && (
@@ -690,12 +698,11 @@ function ContadorEscuro({ valor, onChange }: { valor: number; onChange: (n: numb
 
 const s = StyleSheet.create({
   linha: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  cabecalho: { gap: 12, paddingHorizontal: 20, paddingBottom: 14, overflow: 'hidden', backgroundColor: neblina.fundo },
-  logo: { width: 44, height: 44, borderRadius: 12 },
-  marca: { fontSize: 22, fontWeight: '800', color: neblina.texto },
+  cabecalho: { gap: 8, paddingHorizontal: 16, paddingBottom: 12, overflow: 'hidden', backgroundColor: neblina.fundo },
+  logo: { width: 44, height: 44, borderRadius: 12, marginRight: 4 },
   chip: {
     minHeight: 44,
-    paddingHorizontal: 16,
+    paddingHorizontal: 14,
     borderRadius: 22,
     borderWidth: 1,
     borderColor: 'rgba(253,186,116,0.45)',
@@ -703,8 +710,9 @@ const s = StyleSheet.create({
     justifyContent: 'center',
   },
   chipTexto: { fontSize: 14, fontWeight: '700', color: '#FFFFFF' },
+  puxador: { alignItems: 'center', paddingTop: 6, paddingBottom: 2, minHeight: 36 },
+  puxadorBarra: { width: 40, height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.35)' },
   painel: {
-    height: '45%',
     backgroundColor: neblina.fundo,
     borderTopWidth: 3,
     borderColor: neblina.laranja,
