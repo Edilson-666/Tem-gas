@@ -7,7 +7,7 @@ import { supabase } from '../lib/supabase';
 import { useSessao } from '../lib/sessao';
 import { useMudarSeparador } from '../components/BarraInferior';
 import { pedirParaVerificar } from '../components/Verificacao';
-import { useAdvertencias, useFotoLoja, useLocalLoja, useLojas, useMotasDisponiveis, useNotas, usePedidos, usePerfilBasico, useReservas } from '../lib/dados';
+import { useAdvertencias, useFotoLoja, useLocalLoja, useLojas, useMotasDisponiveis, useNotas, usePedidos, usePerfilBasico, useReservas, useCodigo } from '../lib/dados';
 import { LUANDA, useLocalizacao } from '../lib/localizacao';
 import { calcularRota, type Rota } from '../lib/rota';
 import { distanciaMetros, formatarDistancia, formatarDuracao, formatarPreco, haQuantoTempo } from '../lib/formatar';
@@ -52,8 +52,6 @@ export default function Comprador() {
   const [minhaNotaLoja, setMinhaNotaLoja] = useState(0);
   const [notaMota, setNotaMota] = useState<number | null>(null);
   const [erroPedido, setErroPedido] = useState<string | null>(null);
-  const [codigoEntrega, setCodigoEntrega] = useState<string | null>(null);
-  const [codigoReserva, setCodigoReserva] = useState<string | null>(null);
   const [aReservar, setAReservar] = useState(false);
   const [quantidade, setQuantidade] = useState(1);
   const [erroReserva, setErroReserva] = useState<string | null>(null);
@@ -101,16 +99,7 @@ export default function Comprador() {
 
   // Código de entrega do pedido aceite (só o comprador o vê)
   const pedidoAceite = pedidoActivo?.estado === 'aceite' ? pedidoActivo : null;
-  useEffect(() => {
-    setCodigoEntrega(null);
-    if (!pedidoAceite) return;
-    supabase
-      .from('codigos_entrega')
-      .select('codigo')
-      .eq('pedido_id', pedidoAceite.id)
-      .maybeSingle()
-      .then(({ data }) => setCodigoEntrega(data?.codigo ?? null));
-  }, [pedidoAceite?.id]);
+  const codigoEntrega = useCodigo('codigos_entrega', 'pedido_id', pedidoAceite?.id);
 
   // Reserva "Vou buscar": à espera da loja, ou aceite (activa) com o seu código
   const reserva = reservas.find(reservaActiva) ?? null;
@@ -129,16 +118,7 @@ export default function Comprador() {
     return null;
   })();
   const reservaTerminada = !reserva && reservas[0]?.estado === 'levantada' ? reservas[0] : null;
-  useEffect(() => {
-    setCodigoReserva(null);
-    if (!reserva) return;
-    supabase
-      .from('codigos_reserva')
-      .select('codigo')
-      .eq('reserva_id', reserva.id)
-      .maybeSingle()
-      .then(({ data }) => setCodigoReserva(data?.codigo ?? null));
-  }, [reserva?.id]);
+  const codigoReserva = useCodigo('codigos_reserva', 'reserva_id', reserva?.id);
 
   // Local exacto da loja reservada (o servidor só o dá a quem reservou)
   const [localReserva] = useLocalLoja(reserva?.loja_id, reserva?.id);

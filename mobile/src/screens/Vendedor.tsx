@@ -7,6 +7,8 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { supabase } from '../lib/supabase';
 import { useSessao } from '../lib/sessao';
+import { guardarCache, lerCache } from '../lib/cache';
+import { useAoVoltarRede } from '../lib/rede';
 import { useLocalizacao } from '../lib/localizacao';
 import { formatarPreco, haQuantoTempo } from '../lib/formatar';
 import { useAdvertencias, useFotoLoja, useLocalLoja, usePerfilBasico, useReservas } from '../lib/dados';
@@ -49,19 +51,35 @@ export default function Vendedor() {
   const meuId = sessao?.user.id;
   const [loja, setLoja] = useState<Loja | null>(null);
   const [carregado, setCarregado] = useState(false);
+  const [recarga, setRecarga] = useState(0);
+  useAoVoltarRede(() => setRecarga((n) => n + 1));
 
   useEffect(() => {
     if (!meuId) return;
+    const chave = `minha-loja:${meuId}`;
     supabase
       .from('lojas')
       .select('*')
       .eq('dono_id', meuId)
       .maybeSingle()
-      .then(({ data }) => {
+      .then(async ({ data, error }) => {
+        if (error) {
+          // Sem Internet: mostra a última cópia da loja (não pede para registar outra)
+          const copia = await lerCache<Loja>(chave);
+          if (copia) {
+            setLoja((l) => l ?? copia);
+            setCarregado(true);
+          }
+          return;
+        }
         setLoja((data as Loja | null) ?? null);
         setCarregado(true);
       });
-  }, [meuId]);
+  }, [meuId, recarga]);
+
+  useEffect(() => {
+    if (loja && meuId) guardarCache(`minha-loja:${meuId}`, loja);
+  }, [loja, meuId]);
 
   if (!carregado || !meuId) return <SafeAreaView style={{ flex: 1, backgroundColor: cores.fundo }} />;
   if (!loja) return <RegistarLoja dono={meuId} onCriada={setLoja} />;

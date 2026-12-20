@@ -1,5 +1,7 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { supabase } from './supabase';
+import { guardarCache, lerCache } from './cache';
+import { useAoVoltarRede } from './rede';
 import type { Advertencias, LocalLoja, Loja, Mota, Nota, Pedido, Reserva } from './tipos';
 
 // Uma mota que não manda a posição há mais de 10 minutos deixa de aparecer
@@ -17,9 +19,23 @@ function substituir<T extends { id: string }>(lista: T[], item: T): T[] {
 /** Todas as lojas, actualizadas em tempo real. */
 export function useLojas() {
   const [lojas, setLojas] = useState<Loja[]>([]);
+  const doServidor = useRef(false);
+
+  const carregar = useCallback(() => {
+    supabase
+      .from('lojas')
+      .select('*')
+      .then(({ data }) => {
+        if (!data) return;
+        doServidor.current = true;
+        setLojas(data as Loja[]);
+      });
+  }, []);
 
   useEffect(() => {
-    supabase.from('lojas').select('*').then(({ data }) => data && setLojas(data as Loja[]));
+    // Primeiro a cópia guardada (abre logo, mesmo sem Internet); depois a lista do servidor
+    lerCache<Loja[]>('lojas').then((copia) => copia && !doServidor.current && setLojas(copia));
+    carregar();
     const canal = supabase
       .channel('lojas')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'lojas' }, (p) => {
@@ -30,7 +46,15 @@ export function useLojas() {
     return () => {
       supabase.removeChannel(canal);
     };
-  }, []);
+  }, [carregar]);
+
+  // Guarda cada nova versão da lista (só depois de a ter lido do servidor)
+  useEffect(() => {
+    if (doServidor.current) guardarCache('lojas', lojas);
+  }, [lojas]);
+
+  // Ao voltar a Internet, relê (pode ter mudado alguma coisa enquanto estava sem rede)
+  useAoVoltarRede(carregar);
 
   return lojas;
 }
@@ -71,6 +95,8 @@ export function useMotasDisponiveis() {
     };
   }, [carregar]);
 
+  useAoVoltarRede(carregar);
+
   return motas.filter(
     (m) => m.lat != null && m.lng != null && agora - new Date(m.actualizado_em).getTime() < MOTA_EXPIRA_MS,
   );
@@ -82,9 +108,14 @@ export function useMotasDisponiveis() {
  */
 export function usePedidos(campo: 'comprador_id' | 'mota_id', id: string | undefined) {
   const [pedidos, setPedidos] = useState<Pedido[]>([]);
+  const [recarga, setRecarga] = useState(0);
+  useAoVoltarRede(() => setRecarga((n) => n + 1));
 
   useEffect(() => {
     if (!id) return;
+    const chave = `pedidos:${campo}:${id}`;
+    let lido = false;
+    lerCache<Pedido[]>(chave).then((copia) => copia && !lido && setPedidos(copia));
     const desde = new Date(Date.now() - 6 * 3600 * 1000).toISOString();
     supabase
       .from('pedidos')
@@ -92,18 +123,27 @@ export function usePedidos(campo: 'comprador_id' | 'mota_id', id: string | undef
       .eq(campo, id)
       .gte('criado_em', desde)
       .order('criado_em', { ascending: false })
-      .then(({ data }) => data && setPedidos(data as Pedido[]));
+      .then(({ data }) => {
+        if (!data) return;
+        lido = true;
+        setPedidos(data as Pedido[]);
+        guardarCache(chave, data);
+      });
     const canal = supabase
       .channel(`pedidos-${campo}-${id}-${Math.random().toString(36).slice(2, 8)}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'pedidos', filter: `${campo}=eq.${id}` }, (p) => {
         if (p.eventType === 'DELETE') return;
-        setPedidos((l) => substituir(l, p.new as Pedido).sort((a, b) => b.criado_em.localeCompare(a.criado_em)));
+        setPedidos((l) => {
+          const nova = substituir(l, p.new as Pedido).sort((a, b) => b.criado_em.localeCompare(a.criado_em));
+          guardarCache(chave, nova);
+          return nova;
+        });
       })
       .subscribe();
     return () => {
       supabase.removeChannel(canal);
     };
-  }, [campo, id]);
+  }, [campo, id, recarga]);
 
   return pedidos;
 }
@@ -176,14 +216,26 @@ export function useAdvertencias(chave?: string | number) {
 export function useNotas() {
   const [notas, setNotas] = useState<Map<string, Nota>>(new Map());
 
+  const lidas = useRef(false);
+
+  const carregar = useCallback(() => {
+    supabase
+      .from('notas')
+      .select('alvo_id, media, total')
+      .then(({ data }) => {
+        if (!data) return;
+        lidas.current = true;
+        guardarCache('notas', data);
+        setNotas(new Map(data.map((n) => [n.alvo_id as string, { media: n.media, total: n.total }])));
+      });
+  }, []);
+  useAoVoltarRede(carregar);
+
   useEffect(() => {
-    const carregar = () =>
-      supabase
-        .from('notas')
-        .select('alvo_id, media, total')
-        .then(({ data }) => {
-          if (data) setNotas(new Map(data.map((n) => [n.alvo_id as string, { media: n.media, total: n.total }])));
-        });
+    lerCache<{ alvo_id: string; media: number; total: number }[]>('notas').then(
+      (copia) =>
+        copia && !lidas.current && setNotas(new Map(copia.map((n) => [n.alvo_id, { media: n.media, total: n.total }]))),
+    );
     carregar();
     const canal = supabase
       .channel('avaliacoes')
@@ -192,7 +244,7 @@ export function useNotas() {
     return () => {
       supabase.removeChannel(canal);
     };
-  }, []);
+  }, [carregar]);
 
   return notas;
 }
@@ -201,9 +253,14 @@ export function useNotas() {
 export function useReservas(campo: 'comprador_id' | 'loja_id', id: string | undefined) {
   const [reservas, setReservas] = useState<Reserva[]>([]);
   const [, setTique] = useState(0);
+  const [recarga, setRecarga] = useState(0);
+  useAoVoltarRede(() => setRecarga((n) => n + 1));
 
   useEffect(() => {
     if (!id) return;
+    const chave = `reservas:${campo}:${id}`;
+    let lido = false;
+    lerCache<Reserva[]>(chave).then((copia) => copia && !lido && setReservas(copia));
     const desde = new Date(Date.now() - 7 * 24 * 3600 * 1000).toISOString();
     supabase
       .from('reservas')
@@ -211,12 +268,21 @@ export function useReservas(campo: 'comprador_id' | 'loja_id', id: string | unde
       .eq(campo, id)
       .gte('criado_em', desde)
       .order('criado_em', { ascending: false })
-      .then(({ data }) => data && setReservas(data as Reserva[]));
+      .then(({ data }) => {
+        if (!data) return;
+        lido = true;
+        setReservas(data as Reserva[]);
+        guardarCache(chave, data);
+      });
     const canal = supabase
       .channel(`reservas-${campo}-${id}-${Math.random().toString(36).slice(2, 8)}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'reservas', filter: `${campo}=eq.${id}` }, (p) => {
         if (p.eventType === 'DELETE') return;
-        setReservas((l) => substituir(l, p.new as Reserva).sort((a, b) => b.criado_em.localeCompare(a.criado_em)));
+        setReservas((l) => {
+          const nova = substituir(l, p.new as Reserva).sort((a, b) => b.criado_em.localeCompare(a.criado_em));
+          guardarCache(chave, nova);
+          return nova;
+        });
       })
       .subscribe();
     // De minuto a minuto, para as reservas expiradas saírem da lista
@@ -225,7 +291,7 @@ export function useReservas(campo: 'comprador_id' | 'loja_id', id: string | unde
       clearInterval(relogio);
       supabase.removeChannel(canal);
     };
-  }, [campo, id]);
+  }, [campo, id, recarga]);
 
   return reservas;
 }
@@ -252,4 +318,37 @@ export function useLocalLoja(lojaId: string | null | undefined, chave?: string |
     };
   }, [lojaId, chave]);
   return [local, setLocal] as const;
+}
+
+/**
+ * Código de 4 números (entrega ou reserva) que só o comprador vê. Fica guardado no telemóvel
+ * para aparecer mesmo sem Internet, no balcão da loja ou à porta.
+ */
+export function useCodigo(tabela: 'codigos_entrega' | 'codigos_reserva', campo: 'pedido_id' | 'reserva_id', id: string | undefined) {
+  const [codigo, setCodigo] = useState<string | null>(null);
+  const [recarga, setRecarga] = useState(0);
+  useAoVoltarRede(() => setRecarga((n) => n + 1));
+  const anterior = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    if (anterior.current !== id) setCodigo(null); // outro pedido/reserva: não mostra o código antigo
+    anterior.current = id;
+    if (!id) return;
+    let cancelado = false;
+    const chave = `codigo:${id}`;
+    lerCache<string>(chave).then((copia) => !cancelado && setCodigo((c) => c ?? copia));
+    supabase
+      .from(tabela)
+      .select('codigo')
+      .eq(campo, id)
+      .maybeSingle()
+      .then(({ data, error }) => {
+        if (cancelado || error) return;
+        setCodigo(data?.codigo ?? null);
+        if (data?.codigo) guardarCache(chave, data.codigo);
+      });
+    return () => {
+      cancelado = true;
+    };
+  }, [tabela, campo, id, recarga]);
+  return codigo;
 }

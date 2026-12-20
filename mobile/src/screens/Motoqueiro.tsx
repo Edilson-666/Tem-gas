@@ -3,6 +3,8 @@ import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-na
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { supabase } from '../lib/supabase';
 import { useSessao } from '../lib/sessao';
+import { guardarCache, lerCache } from '../lib/cache';
+import { useAoVoltarRede } from '../lib/rede';
 import { usePedidos, usePerfilBasico } from '../lib/dados';
 import { LUANDA, useLocalizacao } from '../lib/localizacao';
 import { calcularRota, type Rota } from '../lib/rota';
@@ -19,6 +21,8 @@ export default function Motoqueiro() {
   const { sessao, perfil } = useSessao();
   const meuId = sessao?.user.id;
   const [mota, setMota] = useState<Mota | null>(null);
+  const [recarga, setRecarga] = useState(0);
+  useAoVoltarRede(() => setRecarga((n) => n + 1));
   const disponivel = !!mota?.disponivel;
   // Só pedimos a localização com frequência quando está disponível (poupa bateria)
   const { posicao, erro: erroLocalizacao } = useLocalizacao(disponivel ? 10000 : 60000);
@@ -41,14 +45,24 @@ export default function Motoqueiro() {
       .select('*')
       .eq('id', meuId)
       .maybeSingle()
-      .then(async ({ data }) => {
+      .then(async ({ data, error }) => {
+        if (error) {
+          // Sem Internet: usa a última cópia; relê quando a rede voltar
+          const copia = await lerCache<Mota>(`minha-mota:${meuId}`);
+          if (copia) setMota((m) => m ?? copia);
+          return;
+        }
         if (data) setMota(data as Mota);
         else {
           const { data: nova } = await supabase.from('motas').insert({ id: meuId }).select().single();
-          setMota(nova as Mota);
+          if (nova) setMota(nova as Mota);
         }
       });
-  }, [meuId]);
+  }, [meuId, recarga]);
+
+  useEffect(() => {
+    if (mota && meuId) guardarCache(`minha-mota:${meuId}`, mota);
+  }, [mota, meuId]);
 
   async function actualizar(campos: Partial<Mota>) {
     if (!meuId) return;

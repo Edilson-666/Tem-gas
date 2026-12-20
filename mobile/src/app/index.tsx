@@ -1,10 +1,13 @@
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import { ActivityIndicator, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useSessao } from '../lib/sessao';
 import { supabase } from '../lib/supabase';
 import { usePedidos, useReservas } from '../lib/dados';
 import { reservaActiva, reservaAguarda, type Papel } from '../lib/tipos';
-import { cores } from '../components/ui';
+import { Botao, cores } from '../components/ui';
+import { useRede } from '../lib/rede';
 import { BarraInferior, ContextoSeparador, type Separador } from '../components/BarraInferior';
 import { PerfilConteudo } from '../components/MenuPerfil';
 import Entrar from '../screens/Entrar';
@@ -17,7 +20,7 @@ import Admin from '../screens/Admin';
 
 /** Escolhe o ecrã conforme a pessoa entrou ou não, e o papel dela. */
 export default function Inicio() {
-  const { carregando, sessao, perfil } = useSessao();
+  const { carregando, sessao, perfil, semPerfilPorRede } = useSessao();
 
   if (carregando) {
     return (
@@ -26,6 +29,8 @@ export default function Inicio() {
       </View>
     );
   }
+  // Sem Internet e sem cópia guardada: não manda para o login nem para "criar perfil"
+  if (semPerfilPorRede && !perfil) return <SemInternet />;
   if (!sessao) return <Entrar />;
   if (!perfil) return <CriarPerfil />;
   return <ComSeparadores papel={perfil.papel} id={perfil.id} admin={!!perfil.admin} />;
@@ -68,9 +73,52 @@ function ComSeparadores({ papel, id, admin }: { papel: Papel; id: string; admin:
             <PerfilConteudo />
           </View>
         )}
+        <AvisoSemInternet />
         <BarraInferior papel={papel} actual={separador} onMudar={setSeparador} aviso={aviso} admin={admin} avisoAdmin={avisoAdmin} />
       </View>
     </ContextoSeparador.Provider>
+  );
+}
+
+/** Ecrã inteiro quando a app abre sem Internet e ainda não tem dados guardados. */
+function SemInternet() {
+  const { tentarDeNovo } = useSessao();
+  const [aTentar, setATentar] = useState(false);
+  return (
+    <SafeAreaView style={{ flex: 1, backgroundColor: cores.fundo, alignItems: 'center', justifyContent: 'center', padding: 28, gap: 14 }}>
+      <MaterialCommunityIcons name="wifi-off" size={56} color={cores.laranja} />
+      <Text style={{ fontSize: 22, fontWeight: '800', color: cores.tinta, textAlign: 'center' }}>Sem Internet</Text>
+      <Text style={{ fontSize: 15, lineHeight: 21, color: cores.cinza, textAlign: 'center' }}>
+        Não conseguimos ligar ao Tem Gás. Verifica os dados móveis ou o Wi-Fi. A app tenta de novo sozinha quando a rede voltar.
+      </Text>
+      <Botao
+        titulo="Tentar de novo"
+        carregando={aTentar}
+        onPress={async () => {
+          setATentar(true);
+          await tentarDeNovo();
+          setATentar(false);
+        }}
+      />
+    </SafeAreaView>
+  );
+}
+
+/** Faixa por cima da barra de baixo enquanto não há Internet. */
+function AvisoSemInternet() {
+  const online = useRede();
+  if (online) return null;
+  return (
+    <View
+      style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 14, paddingVertical: 8, backgroundColor: cores.tinta }}
+      accessibilityRole="alert"
+      accessibilityLiveRegion="polite"
+    >
+      <MaterialCommunityIcons name="wifi-off" size={18} color="#FFFFFF" />
+      <Text style={{ flex: 1, color: '#FFFFFF', fontSize: 13, lineHeight: 18 }}>
+        Sem Internet. Estás a ver os últimos dados guardados; actualiza sozinho quando a rede voltar.
+      </Text>
+    </View>
   );
 }
 
