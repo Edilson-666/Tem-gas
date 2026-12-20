@@ -39,10 +39,8 @@ export function textoEstadoVerificacao(v: Verificacao | null | undefined, verifi
 
 /** Tira (ou escolhe) uma foto e envia-a para a pasta privada da pessoa. Devolve o caminho. */
 async function enviarDocumento(id: string, foto: Foto, origem: 'camera' | 'galeria'): Promise<string | null> {
-  const perm =
-    origem === 'camera'
-      ? await ImagePicker.requestCameraPermissionsAsync()
-      : await ImagePicker.requestMediaLibraryPermissionsAsync();
+  // A galeria usa o selector de fotos do Android: não precisa de permissão (regra da Play Store)
+  const perm = origem === 'camera' ? await ImagePicker.requestCameraPermissionsAsync() : { granted: true };
   if (!perm.granted) {
     Alert.alert('Sem permissão', 'Activa a permissão nas definições do telemóvel.');
     return null;

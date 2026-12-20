@@ -87,6 +87,13 @@ jobs:
           ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=armeabi-v7a
           cp app/build/outputs/apk/release/app-release.apk ../../tem-gas-32bits.apk
 
+      # Ficheiro para a Play Store (.aab, todos os processadores)
+      - name: Construir AAB (Play Store)
+        working-directory: mobile/android
+        run: |
+          ./gradlew bundleRelease --no-daemon
+          cp app/build/outputs/bundle/release/app-release.aab ../../tem-gas.aab
+
       # O Gradle assina com a chave de teste (igual em todos os projectos Expo).
       # Aqui volta-se a assinar com a chave verdadeira, para ninguém conseguir fazer um APK falso
       # que o Android aceite como actualização do Tem Gás.
@@ -100,6 +107,11 @@ jobs:
               --ks-pass env:ANDROID_KEYSTORE_PASSWORD --key-pass env:ANDROID_KEYSTORE_PASSWORD "$apk"
             "$APKSIGNER" verify --print-certs "$apk" | head -3
           done
+          # O .aab assina-se com o jarsigner (é a chave de envio para a Play Store)
+          zip -d tem-gas.aab 'META-INF/*.SF' 'META-INF/*.RSA' 'META-INF/*.EC' 'META-INF/*.MF' >/dev/null 2>&1 || true
+          jarsigner -keystore "$RUNNER_TEMP/tem-gas.jks" -storepass:env ANDROID_KEYSTORE_PASSWORD \
+            -keypass:env ANDROID_KEYSTORE_PASSWORD -sigalg SHA256withRSA -digestalg SHA-256 tem-gas.aab "$ANDROID_KEY_ALIAS"
+          jarsigner -verify tem-gas.aab | tail -1
           rm -f "$RUNNER_TEMP/tem-gas.jks"
 
       - name: Guardar APK
@@ -109,6 +121,7 @@ jobs:
           path: |
             tem-gas.apk
             tem-gas-32bits.apk
+            tem-gas.aab
 
       - name: Publicar em Releases ("APK de teste")
         if: steps.segredos.outputs.completo == 'true'
@@ -117,8 +130,8 @@ jobs:
         run: |
           ls -lh tem-gas*.apk
           gh release delete apk-teste --yes --cleanup-tag || true
-          gh release create apk-teste tem-gas.apk tem-gas-32bits.apk \
+          gh release create apk-teste tem-gas.apk tem-gas-32bits.apk tem-gas.aab \
             --prerelease \
             --target "$GITHUB_SHA" \
             --title "APK de teste" \
-            --notes "Versão de teste da app Tem Gás ($GITHUB_REF_NAME, $GITHUB_SHA). Descarrega tem-gas.apk (quase todos os telemóveis). Só se esse não instalar, usa tem-gas-32bits.apk (telemóveis antigos)."
+            --notes "Versão de teste da app Tem Gás ($GITHUB_REF_NAME, $GITHUB_SHA). Descarrega tem-gas.apk (quase todos os telemóveis). Só se esse não instalar, usa tem-gas-32bits.apk (telemóveis antigos). tem-gas.aab é para enviar à Play Store."

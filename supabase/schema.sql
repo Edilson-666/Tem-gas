@@ -2265,3 +2265,9 @@ end $$;
 
 revoke execute on function admin_graficos(int) from public, anon;
 grant execute on function admin_graficos(int) to authenticated;
+
+-- Limites das fotos (BI, rosto e frente da loja): até 8 MB e só imagens.
+update storage.buckets
+   set file_size_limit = 8388608,
+       allowed_mime_types = array['image/jpeg','image/png','image/webp','image/heic','image/heif']
+ where id in ('documentos', 'fotos-lojas');

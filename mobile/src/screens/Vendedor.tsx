@@ -35,10 +35,8 @@ import { useMudarSeparador } from '../components/BarraInferior';
 
 /** Tira ou escolhe uma foto e envia-a para o Storage. Devolve o caminho do ficheiro (a foto não é pública). */
 async function escolherEEnviarFoto(dono: string, origem: 'camera' | 'galeria'): Promise<string | null> {
-  const perm =
-    origem === 'camera'
-      ? await ImagePicker.requestCameraPermissionsAsync()
-      : await ImagePicker.requestMediaLibraryPermissionsAsync();
+  // A galeria usa o selector de fotos do Android: não precisa de permissão (regra da Play Store)
+  const perm = origem === 'camera' ? await ImagePicker.requestCameraPermissionsAsync() : { granted: true };
   if (!perm.granted) {
     Alert.alert('Sem permissão', 'Activa a permissão nas definições do telemóvel.');
     return null;
