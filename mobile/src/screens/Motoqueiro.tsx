@@ -1,21 +1,30 @@
 import { useEffect, useRef, useState } from 'react';
-import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { StatusBar } from 'expo-status-bar';
+import { Image } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { supabase } from '../lib/supabase';
 import { useSessao } from '../lib/sessao';
 import { guardarCache, lerCache } from '../lib/cache';
 import { useAoVoltarRede } from '../lib/rede';
-import { usePedidos, usePerfilBasico } from '../lib/dados';
+import { useNotas, usePedidos, usePerfilBasico } from '../lib/dados';
 import { LUANDA, useLocalizacao } from '../lib/localizacao';
 import { calcularRota, type Rota } from '../lib/rota';
 import { distanciaMetros, formatarDistancia, formatarDuracao } from '../lib/formatar';
-import { gas, type Mota, type Pedido } from '../lib/tipos';
-import { Aviso, Botao, Campo, Contador, cores } from '../components/ui';
-import { CampoPreco } from '../components/CampoPreco';
+import { COR_GAS, gas, type Mota, type Pedido } from '../lib/tipos';
+import { Aviso, cores } from '../components/ui';
 import { Mapa, type MapaRef } from '../components/Mapa';
-import { AMinhaReputacao } from '../components/Estrelas';
 import { AvisoVerificar } from '../components/Verificacao';
-import { Cabecalho, Fundo } from '../components/Tema';
+import {
+  BotaoNeblina,
+  CartaoNeblina,
+  estilosNeblina,
+  FundoNeblina,
+  LinhaGas,
+  neblina,
+  NumeroNeblina,
+  RotuloNeblina,
+} from '../components/TemaNeblina';
 
 export default function Motoqueiro() {
   const { sessao, perfil } = useSessao();
@@ -157,141 +166,170 @@ export default function Motoqueiro() {
 
   const distancia = posicao && posCliente ? distanciaMetros(posicao, posCliente) : null;
 
+  const [rolar, setRolar] = useState(true);
+  const notas = useNotas();
+  const nota = mota ? notas.get(mota.id) : undefined;
+  const entregasHoje = useEntregasHoje(meuId, pedidos.filter((p) => p.estado === 'entregue').length);
+  const visivel = estadoNoMapa({ posicao: !!posicao, erroLocalizacao, envio: ultimoEnvio, oculta: !!mota?.oculta });
+
   return (
-    <View style={{ flex: 1, backgroundColor: cores.fundo }}>
-      <Fundo />
-      {/* Cabeçalho */}
-      <Cabecalho estilo={{ borderBottomLeftRadius: 0, borderBottomRightRadius: 0, paddingBottom: 14 }}>
-        <View style={s.linha}>
-          <View>
-            <Text style={s.ola}>Olá, {perfil?.nome}</Text>
-            <Text style={{ color: '#FFE7D6', fontSize: 13 }}>Mota de gás</Text>
+    <View style={{ flex: 1, backgroundColor: neblina.fundo }}>
+      <StatusBar style="light" />
+      <FundoNeblina />
+      <ScrollView
+        scrollEnabled={rolar}
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={[s.conteudo, { paddingTop: insets.top + 16, paddingBottom: insets.bottom + 24 }]}
+      >
+        {/* Topo */}
+        <View style={s.topo}>
+          <Image source={require('../../assets/icon.png')} style={s.topoIcone} accessible={false} />
+          <View style={{ flex: 1 }}>
+            <Text style={s.ola} accessibilityRole="header" numberOfLines={1}>
+              Olá, {perfil?.nome}
+            </Text>
+            <Text style={estilosNeblina.suave}>Mota de gás · {mota?.verificada ? '✓ Verificado' : 'Por verificar'}</Text>
           </View>
-          <View style={[s.linha, { gap: 14 }]}>
-            <Pressable
-              accessibilityRole="switch"
-              accessibilityState={{ checked: disponivel }}
-              onPress={() => actualizar({ disponivel: !disponivel })}
-              style={[s.interruptor, { backgroundColor: disponivel ? cores.verdeClaro : 'rgba(255,255,255,0.22)' }]}
-            >
-              <View style={[s.ponto, { backgroundColor: disponivel ? cores.verde : '#FFFFFF' }]} />
-              <Text style={{ fontWeight: '700', color: disponivel ? cores.verdeTexto : '#FFFFFF' }}>
-                {disponivel ? 'Disponível' : 'Offline'}
-              </Text>
-            </Pressable>
-          </View>
+          <Pressable
+            accessibilityRole="switch"
+            accessibilityLabel="Disponível"
+            accessibilityState={{ checked: disponivel }}
+            onPress={() => actualizar({ disponivel: !disponivel })}
+            style={[s.interruptor, disponivel ? s.interruptorOn : s.interruptorOff]}
+          >
+            <View style={[s.ponto, { backgroundColor: disponivel ? neblina.verdeClaro : neblina.suave }]} />
+            <Text style={{ fontWeight: '700', color: disponivel ? neblina.verdeClaro : neblina.texto }}>
+              {disponivel ? 'Disponível' : 'Offline'}
+            </Text>
+          </Pressable>
         </View>
-      </Cabecalho>
 
-      {!perfil?.verificado && (
-        <View style={{ paddingHorizontal: 12, paddingTop: 12 }}>
-          <AvisoVerificar para="mota" />
+        {!perfil?.verificado && <AvisoVerificar para="mota" />}
+
+        {/* Estado: disponível / offline */}
+        <View style={[s.estado, { backgroundColor: disponivel ? (visivel.ok ? 'rgba(21,128,61,0.92)' : 'rgba(180,83,9,0.92)') : 'rgba(30,35,46,0.92)' }]}>
+          <View style={s.estadoCirculo} />
+          <Text style={s.estadoPequeno}>{disponivel ? 'Os clientes vêem-te no mapa?' : 'Os clientes não te vêem'}</Text>
+          <Text style={s.estadoGrande}>{disponivel ? (visivel.ok ? 'DISPONÍVEL' : 'QUASE') : 'OFFLINE'}</Text>
+          {disponivel ? (
+            <Text style={s.estadoPequeno}>{visivel.texto}</Text>
+          ) : (
+            <>
+              <Text style={s.estadoPequeno}>Fica disponível para apareceres no mapa e receberes pedidos.</Text>
+              <BotaoNeblina titulo="Ficar disponível" variante="verde" onPress={() => actualizar({ disponivel: true })} estilo={{ marginTop: 10 }} />
+            </>
+          )}
         </View>
-      )}
+        {erroLocalizacao && !disponivel && <Aviso tipo="erro">{erroLocalizacao}</Aviso>}
 
-      {/* Mapa */}
-      <View style={{ height: 280 }}>
-        <Mapa
-          ref={mapa}
-          centro={posicao ?? LUANDA}
-          rota={rota?.pontos}
-          marcadores={
-            posCliente
-              ? [{ id: 'cliente', pos: posCliente, conteudo: <View style={s.cliente} accessibilityLabel={cliente?.nome ?? 'Cliente'} /> }]
-              : []
-          }
-        />
-      </View>
+        {/* Mapa */}
+        {/* Enquanto o dedo está no mapa, a página não rola (para poder mexer no mapa) */}
+        <View
+          style={s.mapa}
+          onTouchStart={() => setRolar(false)}
+          onTouchEnd={() => setRolar(true)}
+          onTouchCancel={() => setRolar(true)}
+        >
+          <Mapa
+            ref={mapa}
+            centro={posicao ?? LUANDA}
+            rota={rota?.pontos}
+            marcadores={
+              posCliente
+                ? [{ id: 'cliente', pos: posCliente, conteudo: <View style={s.cliente} accessibilityLabel={cliente?.nome ?? 'Cliente'} /> }]
+                : []
+            }
+          />
+        </View>
 
-      {/* Painel */}
-      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 20, gap: 14, paddingBottom: insets.bottom + 24 }}>
-        {erroLocalizacao && <Aviso tipo="erro">{erroLocalizacao}</Aviso>}
-
-        {!disponivel && (
-          <>
-            <Text style={s.titulo}>Estás offline</Text>
-            <Text style={s.cinza}>Os clientes não te vêem no mapa. Fica disponível para apareceres e receberes pedidos.</Text>
-            <Botao titulo="Ficar disponível" variante="verde" onPress={() => actualizar({ disponivel: true })} />
-          </>
-        )}
-
-        {disponivel && (
-          <EstadoNoMapa posicao={!!posicao} erroLocalizacao={erroLocalizacao} envio={ultimoEnvio} oculta={!!mota?.oculta} />
-        )}
         {disponivel && !actual && (
-          <Text style={s.cinza}>Quando alguém pedir gás, o pedido aparece aqui. Deixa a app aberta enquanto estás disponível.</Text>
+          <Text style={estilosNeblina.suave}>Quando alguém pedir gás, o pedido aparece aqui. Deixa a app aberta enquanto estás disponível.</Text>
         )}
 
         {actual?.estado === 'pendente' && (
-          <View style={s.cartao}>
-            <Text style={s.etiquetaNovo}>NOVO PEDIDO</Text>
+          <CartaoNeblina estilo={{ gap: 10, borderColor: neblina.laranjaClaro, borderWidth: 2 }}>
+            <Text style={[s.etiqueta, { color: neblina.laranjaClaro }]}>NOVO PEDIDO</Text>
             <Text style={s.titulo}>
               {cliente?.nome ?? 'Cliente'} quer {actual.quantidade} botija de {gas(actual.tamanho)}
             </Text>
-            {distancia != null && <Text style={s.cinza}>A {formatarDistancia(distancia)} de ti</Text>}
-            {actual.referencia && <Text style={s.cinza}>Referência: {actual.referencia}</Text>}
-            <View style={[s.linha, { gap: 10 }]}>
-              <Botao titulo="Recusar" variante="perigo" estilo={{ flex: 1 }} onPress={() => mudarEstado(actual, 'recusado')} />
-              <Botao titulo="Aceitar" variante="verde" estilo={{ flex: 1 }} onPress={() => mudarEstado(actual, 'aceite')} />
+            {distancia != null && <Text style={estilosNeblina.suave}>A {formatarDistancia(distancia)} de ti</Text>}
+            {actual.referencia && <Text style={estilosNeblina.suave}>Referência: {actual.referencia}</Text>}
+            <View style={{ flexDirection: 'row', gap: 10 }}>
+              <BotaoNeblina titulo="Recusar" variante="perigo" estilo={{ flex: 1 }} onPress={() => mudarEstado(actual, 'recusado')} />
+              <BotaoNeblina titulo="Aceitar" variante="verde" estilo={{ flex: 1 }} onPress={() => mudarEstado(actual, 'aceite')} />
             </View>
-          </View>
+          </CartaoNeblina>
         )}
 
         {actual?.estado === 'aceite' && (
-          <View style={s.cartao}>
-            <Text style={[s.etiquetaNovo, { color: cores.azulTexto }]}>PEDIDO ACEITE</Text>
+          <CartaoNeblina estilo={{ gap: 10, borderColor: neblina.azulClaro, borderWidth: 2 }}>
+            <Text style={[s.etiqueta, { color: neblina.azulClaro }]}>PEDIDO ACEITE</Text>
             <Text style={s.titulo}>A caminho de {cliente?.nome ?? 'cliente'}</Text>
-            <Text style={s.cinza}>
+            <Text style={estilosNeblina.suave}>
               {rota
                 ? `Segue a linha azul · ${formatarDistancia(rota.metros)} · ~${formatarDuracao(rota.segundos)}`
                 : 'A calcular o caminho…'}
             </Text>
-            <View style={[s.linha, { gap: 10 }]}>
-              {cliente?.telefone && (
-                <Botao
-                  titulo="Ligar"
-                  variante="contorno"
-                  estilo={{ flex: 1 }}
-                  onPress={() => Linking.openURL(`tel:${cliente.telefone}`)}
-                />
-              )}
-            </View>
-            <Campo
-              rotulo="Código de entrega do cliente"
-              placeholder="4 números"
-              keyboardType="number-pad"
-              maxLength={4}
+            {cliente?.telefone && (
+              <BotaoNeblina titulo="Ligar ao cliente" variante="contorno" onPress={() => Linking.openURL(`tel:${cliente.telefone}`)} />
+            )}
+            <Text style={[estilosNeblina.texto, { fontWeight: '700' }]}>Código de entrega do cliente</Text>
+            <TextInput
               value={codigo}
               onChangeText={setCodigo}
+              placeholder="4 números"
+              placeholderTextColor="#7D8590"
+              keyboardType="number-pad"
+              maxLength={4}
+              accessibilityLabel="Código de entrega do cliente"
+              style={s.campoCodigo}
             />
-            <Text style={s.cinza}>Entrega a botija, recebe o pagamento e pede ao cliente o código que aparece na app dele.</Text>
+            <Text style={estilosNeblina.suave}>Entrega a botija, recebe o pagamento e pede ao cliente o código que aparece na app dele.</Text>
             {erroCodigo && <Aviso tipo="erro">{erroCodigo}</Aviso>}
-            <Botao
+            <BotaoNeblina
               titulo="Confirmar entrega"
               variante="verde"
               onPress={() => confirmarEntrega(actual)}
               carregando={aConfirmar}
               desactivado={codigo.trim().length !== 4}
             />
-          </View>
+          </CartaoNeblina>
         )}
-
-        {/* Stock e preços */}
-        {mota && <AMinhaReputacao alvoId={mota.id} verificada={mota.verificada} quem="mota" />}
 
         {mota && (
           <>
-            <Text style={[s.titulo, { fontSize: 16 }]}>Botijas na mota</Text>
-            <Contador rotulo="Gás laranja" valor={mota.stock_12kg} onChange={(n) => actualizar({ stock_12kg: n })} />
-            <Contador rotulo="Gás azul" valor={mota.stock_6kg} onChange={(n) => actualizar({ stock_6kg: n })} />
-            <View style={[s.linha, { gap: 10, alignItems: 'flex-start' }]}>
-              <View style={{ flex: 1 }}>
-                <CampoPreco rotulo="Preço gás laranja (Kz)" valor={mota.preco_12kg} onGuardar={(v) => actualizar({ preco_12kg: v })} />
-              </View>
-              <View style={{ flex: 1 }}>
-                <CampoPreco rotulo="Preço gás azul (Kz)" valor={mota.preco_6kg} onGuardar={(v) => actualizar({ preco_6kg: v })} />
-              </View>
+            <View style={{ flexDirection: 'row', gap: 10 }}>
+              <NumeroNeblina
+                valor={nota && nota.total > 0 ? `${nota.media.toFixed(1).replace('.', ',')} ★` : '–'}
+                texto={nota && nota.total > 0 ? `${nota.total} avaliações` : 'sem avaliações'}
+              />
+              <NumeroNeblina valor={entregasHoje == null ? '–' : String(entregasHoje)} texto="entregas hoje" />
+              <NumeroNeblina valor={String(mota.stock_12kg + mota.stock_6kg)} texto="botijas na mota" />
             </View>
+
+            <RotuloNeblina>Botijas na mota e preços</RotuloNeblina>
+            <CartaoNeblina estilo={{ paddingVertical: 6 }}>
+              <LinhaGas
+                primeira
+                nome="Gás laranja"
+                cor={COR_GAS['12kg']}
+                stock={mota.stock_12kg}
+                preco={mota.preco_12kg}
+                onStock={(n) => actualizar({ stock_12kg: n })}
+                onPreco={(v) => actualizar({ preco_12kg: v })}
+              />
+              <LinhaGas
+                nome="Gás azul"
+                cor={COR_GAS['6kg']}
+                stock={mota.stock_6kg}
+                preco={mota.preco_6kg}
+                onStock={(n) => actualizar({ stock_6kg: n })}
+                onPreco={(v) => actualizar({ preco_6kg: v })}
+              />
+            </CartaoNeblina>
+            {disponivel && (
+              <BotaoNeblina titulo="Ficar offline" variante="contorno" onPress={() => actualizar({ disponivel: false })} />
+            )}
           </>
         )}
       </ScrollView>
@@ -299,40 +337,74 @@ export default function Motoqueiro() {
   );
 }
 
+/** Entregas que fiz hoje. `chave` força nova contagem. */
+function useEntregasHoje(meuId: string | undefined, chave: number) {
+  const [n, setN] = useState<number | null>(null);
+  useEffect(() => {
+    if (!meuId) return;
+    const hoje = new Date();
+    hoje.setHours(0, 0, 0, 0);
+    let cancelado = false;
+    supabase
+      .from('pedidos')
+      .select('id', { count: 'exact', head: true })
+      .eq('mota_id', meuId)
+      .eq('estado', 'entregue')
+      .gte('actualizado_em', hoje.toISOString())
+      .then(({ count, error }) => !cancelado && !error && setN(count ?? 0));
+    return () => {
+      cancelado = true;
+    };
+  }, [meuId, chave]);
+  return n;
+}
+
 /** Diz ao motoqueiro se está mesmo visível no mapa, e porquê se não estiver. */
-function EstadoNoMapa(props: {
+function estadoNoMapa(props: {
   posicao: boolean;
   erroLocalizacao: string | null;
   envio: { em: number; erro: string | null } | null;
   oculta: boolean;
-}) {
-  if (props.oculta)
-    return <Aviso tipo="erro">A tua mota foi escondida do mapa depois de várias denúncias. Fala com a equipa Tem Gás.</Aviso>;
+}): { ok: boolean; texto: string } {
+  if (props.oculta) return { ok: false, texto: 'A tua mota foi escondida do mapa depois de várias denúncias. Fala com a equipa Tem Gás.' };
   if (props.erroLocalizacao || !props.posicao)
-    return (
-      <Aviso tipo="erro">
-        Não estás no mapa: o telemóvel ainda não deu a tua localização.{' '}
-        {props.erroLocalizacao ?? 'Liga a localização (GPS) e dá licença à app.'}
-      </Aviso>
-    );
-  if (!props.envio) return <Aviso tipo="espera">A enviar a tua posição…</Aviso>;
-  if (props.envio.erro) return <Aviso tipo="erro">Não foi possível enviar a posição: {props.envio.erro}</Aviso>;
+    return {
+      ok: false,
+      texto: `Ainda não estás no mapa: falta a tua localização. ${props.erroLocalizacao ?? 'Liga a localização (GPS) e dá licença à app.'}`,
+    };
+  if (!props.envio) return { ok: false, texto: 'A enviar a tua posição…' };
+  if (props.envio.erro) return { ok: false, texto: `Não foi possível enviar a posição: ${props.envio.erro}` };
   const seg = Math.round((Date.now() - props.envio.em) / 1000);
-  return (
-    <Aviso tipo="sucesso">
-      Estás visível no mapa · posição enviada há {seg < 60 ? `${seg} s` : `${Math.round(seg / 60)} min`}
-    </Aviso>
-  );
+  return { ok: true, texto: `Estás visível no mapa · posição enviada há ${seg < 60 ? `${seg} s` : `${Math.round(seg / 60)} min`}` };
 }
 
 const s = StyleSheet.create({
-  linha: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  ola: { color: '#FFFFFF', fontSize: 22, fontWeight: '800' },
-  interruptor: { minHeight: 44, borderRadius: 22, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  conteudo: { paddingHorizontal: 16, gap: 12 },
+  topo: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 4 },
+  topoIcone: { width: 48, height: 48, borderRadius: 14 },
+  ola: { color: '#FFFFFF', fontSize: 21, fontWeight: '800' },
+  interruptor: { minHeight: 44, borderRadius: 22, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1 },
+  interruptorOn: { backgroundColor: 'rgba(34,197,94,0.18)', borderColor: 'rgba(134,239,172,0.6)' },
+  interruptorOff: { backgroundColor: 'rgba(255,255,255,0.08)', borderColor: neblina.borda },
   ponto: { width: 10, height: 10, borderRadius: 5 },
-  titulo: { fontSize: 20, fontWeight: '700', color: cores.tinta },
-  cinza: { fontSize: 14, lineHeight: 20, color: cores.cinza },
-  cartao: { backgroundColor: '#FFFFFF', borderRadius: 16, padding: 16, gap: 10, borderWidth: 1, borderColor: cores.linha },
+  estado: { borderRadius: 24, padding: 18, gap: 2, overflow: 'hidden' },
+  estadoCirculo: { position: 'absolute', right: -50, top: -50, width: 180, height: 180, borderRadius: 90, backgroundColor: 'rgba(255,255,255,0.12)' },
+  estadoPequeno: { fontSize: 14, lineHeight: 20, color: 'rgba(255,255,255,0.92)' },
+  estadoGrande: { fontSize: 32, fontWeight: '800', color: '#FFFFFF', letterSpacing: 1 },
+  mapa: { height: 260, borderRadius: 20, overflow: 'hidden', borderWidth: 1, borderColor: neblina.borda },
+  titulo: { fontSize: 19, fontWeight: '700', color: neblina.texto },
+  etiqueta: { fontSize: 12, fontWeight: '700', letterSpacing: 1 },
   cliente: { width: 22, height: 22, borderRadius: 11, backgroundColor: cores.azul, borderWidth: 4, borderColor: '#FFFFFF' },
-  etiquetaNovo: { fontSize: 12, fontWeight: '700', letterSpacing: 1, color: cores.laranja },
+  campoCodigo: {
+    minHeight: 52,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: neblina.borda,
+    backgroundColor: 'rgba(0,0,0,0.25)',
+    color: neblina.texto,
+    fontSize: 22,
+    fontWeight: '700',
+    letterSpacing: 6,
+    paddingHorizontal: 14,
+  },
 });
