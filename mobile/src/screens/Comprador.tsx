@@ -270,9 +270,16 @@ export default function Comprador() {
       {/* Cabeçalho */}
       <View style={[s.cabecalho, { paddingTop: insets.top + 8 }]}>
         <FundoNeblina />
-        {/* Logo e filtros numa só linha, para o mapa ter mais espaço */}
+        <View style={[s.linha, { gap: 10, justifyContent: 'flex-start' }]}>
+          <Image source={require('../../assets/icon.png')} style={s.logo} accessible={false} />
+          <View style={{ flex: 1 }}>
+            <Text style={s.marca} accessibilityRole="header">
+              Tem Gás
+            </Text>
+            <Text style={s.cinza}>Gás perto de ti, agora</Text>
+          </View>
+        </View>
         <View style={[s.linha, { gap: 8, justifyContent: 'flex-start' }]}>
-          <Image source={require('../../assets/icon.png')} style={s.logo} accessibilityLabel="Tem Gás" />
           {(
             [
               ['todos', 'Todos'],
@@ -698,11 +705,12 @@ function ContadorEscuro({ valor, onChange }: { valor: number; onChange: (n: numb
 
 const s = StyleSheet.create({
   linha: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  cabecalho: { gap: 8, paddingHorizontal: 16, paddingBottom: 12, overflow: 'hidden', backgroundColor: neblina.fundo },
-  logo: { width: 44, height: 44, borderRadius: 12, marginRight: 4 },
+  cabecalho: { gap: 10, paddingHorizontal: 20, paddingBottom: 12, overflow: 'hidden', backgroundColor: neblina.fundo },
+  logo: { width: 44, height: 44, borderRadius: 12 },
+  marca: { fontSize: 22, fontWeight: '800', color: neblina.texto },
   chip: {
     minHeight: 44,
-    paddingHorizontal: 14,
+    paddingHorizontal: 16,
     borderRadius: 22,
     borderWidth: 1,
     borderColor: 'rgba(253,186,116,0.45)',
