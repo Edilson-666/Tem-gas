@@ -9,10 +9,11 @@ import { supabase } from '../lib/supabase';
 import { useSessao } from '../lib/sessao';
 import { OPCOES_PAPEL } from '../lib/papeis';
 import { formatarPreco } from '../lib/formatar';
-import type { Advertencias, Loja, Mota, Papel } from '../lib/tipos';
+import type { Advertencias, Loja, Mota, Papel, Verificacao } from '../lib/tipos';
 import { estadoAtualizacao, versaoActual } from '../lib/atualizacoes';
 import { estadoNotificacoes } from '../lib/notificacoes';
 import { Aviso, Botao, Campo, cores } from './ui';
+import { PainelVerificacao, minhaVerificacao, textoEstadoVerificacao } from './Verificacao';
 
 type Icone = keyof typeof MaterialCommunityIcons.glyphMap;
 
@@ -29,6 +30,7 @@ interface Resumo {
   nota?: { media: number; total: number } | null;
   telefone?: string | null;
   advertencias?: Advertencias | null;
+  verificacao?: Verificacao | null; // lojas e motoqueiros
   levantadas?: number; // comprador: botijas levantadas
   poupado?: number; // comprador: Kz poupados com o Bónus Tem Gás
   entregas?: number; // comprador: entregas recebidas · motoqueiro: entregas feitas
@@ -37,11 +39,16 @@ interface Resumo {
 }
 
 async function carregarResumo(id: string, papel: Papel): Promise<Resumo> {
-  const [{ data: telefone }, { data: advertencias }] = await Promise.all([
+  const [{ data: telefone }, { data: advertencias }, verificacao] = await Promise.all([
     supabase.rpc('telefone_de', { p_id: id }),
     supabase.rpc('minhas_advertencias'),
+    papel === 'comprador' ? Promise.resolve(null) : minhaVerificacao(id),
   ]);
-  const base: Resumo = { telefone: (telefone as string | null) ?? null, advertencias: (advertencias as Advertencias | null) ?? null };
+  const base: Resumo = {
+    telefone: (telefone as string | null) ?? null,
+    advertencias: (advertencias as Advertencias | null) ?? null,
+    verificacao,
+  };
 
   if (papel === 'comprador') {
     const [{ data: levantadas }, { count: entregas }] = await Promise.all([
@@ -122,7 +129,7 @@ export function PerfilConteudo({ onFechar }: { onFechar?: () => void }) {
   const { sessao, perfil, mudarPapel, sair, apagarConta, recarregarPerfil } = useSessao();
   const insets = useSafeAreaInsets();
   const [resumo, setResumo] = useState<Resumo | null>(null);
-  const [painel, setPainel] = useState<'dados' | 'papel' | null>(null);
+  const [painel, setPainel] = useState<'dados' | 'papel' | 'verificacao' | null>(null);
   const [aMudar, setAMudar] = useState<Papel | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [aApagar, setAApagar] = useState(false);
@@ -344,6 +351,28 @@ export function PerfilConteudo({ onFechar }: { onFechar?: () => void }) {
                     />
                     <Botao titulo="Guardar" onPress={guardarDados} carregando={aGuardar} />
                   </View>
+                )}
+
+                {papel !== 'comprador' && id && (
+                  <>
+                    <Item
+                      icone="shield-account-outline"
+                      texto="Verificação de identidade"
+                      fim={resumo ? textoEstadoVerificacao(resumo.verificacao, cartao.verificada) : '…'}
+                      aberto={painel === 'verificacao'}
+                      onPress={() => setPainel(painel === 'verificacao' ? null : 'verificacao')}
+                    />
+                    {painel === 'verificacao' && resumo && (
+                      <View style={s.painel}>
+                        <PainelVerificacao
+                          id={id}
+                          verificacao={resumo.verificacao ?? null}
+                          verificada={cartao.verificada}
+                          onEnviada={(v) => setResumo((r) => (r ? { ...r, verificacao: v } : r))}
+                        />
+                      </View>
+                    )}
+                  </>
                 )}
 
                 <Item

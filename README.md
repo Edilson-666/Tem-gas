@@ -135,3 +135,15 @@ Uma reserva de cada vez, numa só loja.
 
 **Cancelamentos do cliente no mesmo dia:** 1.º → espera 10 minutos · 2.º → espera 1 hora · 3.º → só no dia seguinte.
 
+
+## Conta de administrador
+
+1. Correr `supabase/admin.sql` no SQL Editor do Supabase.
+2. Tornar a sua conta administradora (no SQL Editor, com o seu e-mail do Google):
+   `update perfis set admin = true where id = (select id from auth.users where email = 'o-seu-email@gmail.com');`
+3. Fechar e abrir a app: aparece o separador **Admin** na barra de baixo.
+
+No painel: números do dia, verificações de identidade (BI frente e verso + foto do rosto) para aprovar ou recusar,
+pessoas (pesquisa, dar/tirar o selo, esconder/mostrar no mapa), denúncias e reservas (perdoar castigos).
+Lojas e motoqueiros enviam a verificação em Perfil → Verificação de identidade. Os documentos ficam numa pasta
+privada (`documentos`) que só a própria pessoa e o administrador conseguem abrir.

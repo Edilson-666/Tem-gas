@@ -5,7 +5,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import type { Papel } from '../lib/tipos';
 import { cores } from './ui';
 
-export type Separador = 'inicio' | 'reservas' | 'perfil';
+export type Separador = 'inicio' | 'reservas' | 'perfil' | 'admin';
 
 /** Permite a um ecrã mudar de separador (ex.: "Abrir Reservas"). */
 export const ContextoSeparador = createContext<(s: Separador) => void>(() => {});
@@ -31,14 +31,27 @@ const ITENS: Record<Papel, { id: Separador; titulo: string; icone: Icone; iconeA
   ],
 };
 
-/** Barra de baixo: Mapa (ou A loja / A mota) · Reservas (ou Pedidos) · Perfil. `aviso`: número no separador Reservas. */
-export function BarraInferior(props: { papel: Papel; actual: Separador; onMudar: (s: Separador) => void; aviso?: number }) {
+const ADMIN = { id: 'admin' as Separador, titulo: 'Admin', icone: 'shield-crown-outline' as Icone, iconeActivo: 'shield-crown' as Icone };
+
+/**
+ * Barra de baixo: Mapa (ou A loja / A mota) · Reservas (ou Pedidos) · Perfil, e Admin para o administrador.
+ * `aviso`: número no separador Reservas; `avisoAdmin`: verificações por analisar.
+ */
+export function BarraInferior(props: {
+  papel: Papel;
+  actual: Separador;
+  onMudar: (s: Separador) => void;
+  aviso?: number;
+  admin?: boolean;
+  avisoAdmin?: number;
+}) {
   const insets = useSafeAreaInsets();
+  const itens = props.admin ? [...ITENS[props.papel], ADMIN] : ITENS[props.papel];
   return (
     <View style={[s.barra, { paddingBottom: Math.max(insets.bottom, 6) }]} accessibilityRole="tablist">
-      {ITENS[props.papel].map((i) => {
+      {itens.map((i) => {
         const activo = i.id === props.actual;
-        const aviso = i.id === 'reservas' ? (props.aviso ?? 0) : 0;
+        const aviso = i.id === 'reservas' ? (props.aviso ?? 0) : i.id === 'admin' ? (props.avisoAdmin ?? 0) : 0;
         return (
           <Pressable
             key={i.id}

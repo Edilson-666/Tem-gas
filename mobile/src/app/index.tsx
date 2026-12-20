@@ -13,6 +13,7 @@ import Comprador from '../screens/Comprador';
 import Motoqueiro from '../screens/Motoqueiro';
 import Vendedor from '../screens/Vendedor';
 import Reservas from '../screens/Reservas';
+import Admin from '../screens/Admin';
 
 /** Escolhe o ecrã conforme a pessoa entrou ou não, e o papel dela. */
 export default function Inicio() {
@@ -27,16 +28,17 @@ export default function Inicio() {
   }
   if (!sessao) return <Entrar />;
   if (!perfil) return <CriarPerfil />;
-  return <ComSeparadores papel={perfil.papel} id={perfil.id} />;
+  return <ComSeparadores papel={perfil.papel} id={perfil.id} admin={!!perfil.admin} />;
 }
 
 /**
  * Os três separadores da barra de baixo. O ecrã principal (mapa, loja ou mota) fica sempre
  * montado por baixo, para não recarregar o mapa; Reservas e Perfil aparecem por cima dele.
  */
-function ComSeparadores({ papel, id }: { papel: Papel; id: string }) {
+function ComSeparadores({ papel, id, admin }: { papel: Papel; id: string; admin: boolean }) {
   const [separador, setSeparador] = useState<Separador>('inicio');
   const aviso = useAvisoReservas(papel, id);
+  const avisoAdmin = useVerificacoesPendentes(admin, separador);
 
   // Ao mudar de perfil, volta ao ecrã principal
   useEffect(() => setSeparador('inicio'), [papel]);
@@ -53,13 +55,18 @@ function ComSeparadores({ papel, id }: { papel: Papel; id: string }) {
               <Reservas visivel />
             </View>
           )}
+          {separador === 'admin' && admin && (
+            <View style={StyleSheet.absoluteFill}>
+              <Admin />
+            </View>
+          )}
           {separador === 'perfil' && (
             <View style={StyleSheet.absoluteFill}>
               <PerfilConteudo />
             </View>
           )}
         </View>
-        <BarraInferior papel={papel} actual={separador} onMudar={setSeparador} aviso={aviso} />
+        <BarraInferior papel={papel} actual={separador} onMudar={setSeparador} aviso={aviso} admin={admin} avisoAdmin={avisoAdmin} />
       </View>
     </ContextoSeparador.Provider>
   );
@@ -89,4 +96,26 @@ function useAvisoReservas(papel: Papel, id: string): number {
   if (papel === 'comprador') return minhas.filter((r) => reservaActiva(r) || reservaAguarda(r)).length;
   if (papel === 'vendedor') return daLoja.filter(reservaAguarda).length;
   return pedidos.filter((p) => p.estado === 'pendente').length;
+}
+
+/** Administrador: quantas verificações estão à espera (actualiza a cada 2 minutos e ao mudar de separador). */
+function useVerificacoesPendentes(admin: boolean, separador: Separador): number {
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    if (!admin) return setN(0);
+    let cancelado = false;
+    const contar = () =>
+      supabase
+        .from('verificacoes')
+        .select('id', { count: 'exact', head: true })
+        .eq('estado', 'pendente')
+        .then(({ count }) => !cancelado && setN(count ?? 0));
+    contar();
+    const t = setInterval(contar, 120000);
+    return () => {
+      cancelado = true;
+      clearInterval(t);
+    };
+  }, [admin, separador]);
+  return n;
 }

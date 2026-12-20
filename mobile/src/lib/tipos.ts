@@ -8,6 +8,24 @@ export interface Perfil {
   telefone: string | null;
   papel: Papel;
   criado_em?: string;
+  /** Conta de administrador (só se muda no Supabase). */
+  admin?: boolean;
+}
+
+/** Pedido de verificação de identidade (lojas e motoqueiros). */
+export interface Verificacao {
+  id: string;
+  perfil_id: string;
+  papel: 'vendedor' | 'motoqueiro';
+  nome_completo: string;
+  numero_bi: string;
+  foto_bi_frente: string;
+  foto_bi_verso: string;
+  foto_rosto: string;
+  estado: 'pendente' | 'aprovada' | 'reprovada';
+  motivo: string | null;
+  criado_em: string;
+  analisada_em: string | null;
 }
 
 export interface Loja {

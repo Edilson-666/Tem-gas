@@ -75,6 +75,11 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
       if (fotos && fotos.length > 0) {
         await supabase.storage.from('fotos-lojas').remove(fotos.map((f) => `${id}/${f.name}`));
       }
+      // Documentos da verificação de identidade
+      const { data: docs } = await supabase.storage.from('documentos').list(id, { limit: 100 });
+      if (docs && docs.length > 0) {
+        await supabase.storage.from('documentos').remove(docs.map((f) => `${id}/${f.name}`));
+      }
       // 2. A conta, e com ela perfil, loja, mota, pedidos, avisos, avaliações e notificações
       const { error } = await supabase.rpc('apagar_minha_conta');
       if (error) return error.message;
