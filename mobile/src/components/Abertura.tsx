@@ -3,13 +3,15 @@ import { Animated, Easing, Pressable, StyleSheet, Text, useWindowDimensions } fr
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { Image } from 'expo-image';
-import { Cena, COR_CEU } from './Cena';
+import { Cena } from './Cena';
 
 const DURACAO = 3200;
 const LOGO = 96;
 /** Tamanho do logo no ecrã de arranque nativo (app.json → expo-splash-screen → imageWidth). */
 const LOGO_ARRANQUE = 140;
 const TOPO_LOGO = 90;
+/** Fundo do ecrã de arranque nativo: o mesmo laranja do fundo do logo. */
+const COR_ARRANQUE = '#C2410C';
 
 /**
  * Abertura de ~3 segundos ao abrir a app: a cena animada com o logo e o nome a aparecer.
@@ -64,7 +66,7 @@ export function Abertura({ onFim }: { onFim: () => void }) {
   });
 
   return (
-    <Animated.View style={[StyleSheet.absoluteFill, { opacity: tudo, zIndex: 100, elevation: 100, backgroundColor: COR_CEU }]}>
+    <Animated.View style={[StyleSheet.absoluteFill, { opacity: tudo, zIndex: 100, elevation: 100, backgroundColor: COR_ARRANQUE }]}>
       <StatusBar style="light" />
       <Pressable
         style={StyleSheet.absoluteFill}
