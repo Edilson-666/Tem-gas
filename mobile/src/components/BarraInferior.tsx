@@ -2,7 +2,6 @@ import { createContext, useContext } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { Image } from 'expo-image';
 import type { Papel } from '../lib/tipos';
 import { cores } from './ui';
 
@@ -50,9 +49,6 @@ export function BarraInferior(props: {
   const itens = props.admin ? [...ITENS[props.papel], ADMIN] : ITENS[props.papel];
   return (
     <View style={[s.barra, { paddingBottom: Math.max(insets.bottom, 6) }]} accessibilityRole="tablist">
-      {/* Padrão samakaka, escurecido para não brilhar */}
-      <Image source={require('../../assets/barra-samakaka.jpg')} style={StyleSheet.absoluteFill} contentFit="cover" accessible={false} />
-      <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(15,18,24,0.35)' }]} />
       {itens.map((i) => {
         const activo = i.id === props.actual;
         const aviso = i.id === 'reservas' ? (props.aviso ?? 0) : i.id === 'admin' ? (props.avisoAdmin ?? 0) : 0;
@@ -65,15 +61,15 @@ export function BarraInferior(props: {
             onPress={() => props.onMudar(i.id)}
             style={s.item}
           >
-            <View>
-              <MaterialCommunityIcons name={activo ? i.iconeActivo : i.icone} size={25} color={activo ? LARANJA : SUAVE} />
+            <View style={[s.icone, activo && s.iconeActivo]}>
+              <MaterialCommunityIcons name={activo ? i.iconeActivo : i.icone} size={25} color={activo ? ACTIVO : SUAVE} />
               {aviso > 0 && (
                 <View style={s.aviso}>
                   <Text style={s.avisoTexto}>{aviso > 9 ? '9+' : aviso}</Text>
                 </View>
               )}
             </View>
-            <Text style={[s.titulo, activo && { color: LARANJA, fontWeight: '700' }]}>{i.titulo}</Text>
+            <Text style={[s.titulo, activo && { color: ACTIVO, fontWeight: '700' }]}>{i.titulo}</Text>
           </Pressable>
         );
       })}
@@ -81,33 +77,34 @@ export function BarraInferior(props: {
   );
 }
 
-const LARANJA = '#FDBA74';
-const SUAVE = '#C9C2BB';
+const ACTIVO = '#FFFFFF'; // separador escolhido
+const SUAVE = '#FFE7D6'; // os outros (contraste > 4.5:1 sobre o laranja)
 
 const s = StyleSheet.create({
   barra: {
     flexDirection: 'row',
-    backgroundColor: '#0F1218',
+    backgroundColor: cores.laranja,
     borderTopWidth: 1,
-    borderColor: 'rgba(253,186,116,0.35)',
-    overflow: 'hidden',
+    borderColor: '#9A3412',
     paddingTop: 6,
   },
   item: { flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 50, gap: 2 },
   titulo: { fontSize: 12, color: SUAVE, fontWeight: '600' },
+  icone: { paddingHorizontal: 14, paddingVertical: 2, borderRadius: 14 },
+  iconeActivo: { backgroundColor: 'rgba(255,255,255,0.22)' },
   aviso: {
     position: 'absolute',
     top: -4,
-    right: -10,
+    right: 2,
     minWidth: 18,
     height: 18,
     borderRadius: 9,
     paddingHorizontal: 4,
-    backgroundColor: cores.vermelho,
+    backgroundColor: '#7F1D1D',
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 2,
-    borderColor: '#0F1218',
+    borderColor: cores.laranja,
   },
   avisoTexto: { fontSize: 10, fontWeight: '800', color: '#FFFFFF' },
 });
