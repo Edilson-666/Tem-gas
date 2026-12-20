@@ -456,6 +456,8 @@ export function PerfilConteudo({ onFechar }: { onFechar?: () => void }) {
               </Text>
             </View>
           </ScrollView>
+          {/* Faixa escura atrás da barra de estado: o conteúdo não se mistura com a hora ao rolar */}
+          <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, height: insets.top, backgroundColor: 'rgba(15,18,24,0.92)' }} />
         </View>
   );
 }
