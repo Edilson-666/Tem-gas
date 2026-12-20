@@ -119,3 +119,21 @@ Na consola do Supabase, vale a pena também:
 
 Na Google Cloud Console (projecto do Firebase) › **APIs e serviços › Credenciais**: restringir a chave do `google-services.json` a apps Android com o pacote `ao.temgas.app` e a impressão digital SHA-1 da chave verdadeira.
 
+### "Vou buscar" com confirmação da loja
+
+Corre `supabase/reservas-confirmacao.sql` uma vez no SQL Editor (depois de `correcoes-seguranca.sql`).
+**Primeiro deixa a actualização da app chegar aos telemóveis.**
+
+1. O cliente escolhe o tamanho e **quantas botijas** (até 3) e toca em "Vou buscar".
+2. A loja recebe uma notificação e tem **5 minutos** para **Aceitar** (tem as botijas e guarda-as) ou **Negar**.
+3. Se aceitar, o cliente tem **1 hora**, vê o local exacto, a foto, o caminho e o **código**. A loja escreve o código quando o cliente o mostra.
+4. Ao chegar, o cliente toca em **"Estou na loja"** (o GPS confirma que está a menos de 150 m).
+
+Uma reserva de cada vez, numa só loja.
+
+**Advertências** (últimos 30 dias; com 3, o cliente fica 7 dias sem reservar e a loja fica 7 dias fora do mapa):
+- **Cliente:** a hora acabou, não levantou e não tocou em "Estou na loja".
+- **Loja:** o cliente tocou em "Estou na loja" e a loja não confirmou o código (30 minutos de tolerância), ou a loja cancelou depois de aceitar ("Já não tenho").
+
+**Cancelamentos do cliente no mesmo dia:** 1.º → espera 10 minutos · 2.º → espera 1 hora · 3.º → só no dia seguinte.
+

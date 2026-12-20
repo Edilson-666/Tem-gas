@@ -1,22 +1,22 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Image } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { supabase } from '../lib/supabase';
 import { useSessao } from '../lib/sessao';
-import { useFotoLoja, useLocalLoja, useLojas, useMotasDisponiveis, useNotas, usePedidos, usePerfilBasico, useReservas } from '../lib/dados';
+import { useAdvertencias, useFotoLoja, useLocalLoja, useLojas, useMotasDisponiveis, useNotas, usePedidos, usePerfilBasico, useReservas } from '../lib/dados';
 import { LUANDA, useLocalizacao } from '../lib/localizacao';
 import { calcularRota, type Rota } from '../lib/rota';
 import { distanciaMetros, formatarDistancia, formatarDuracao, formatarPreco, haQuantoTempo } from '../lib/formatar';
-import { reservaActiva, temGas, type Coordenada, type Loja, type Mota, type Tamanho } from '../lib/tipos';
+import { reservaActiva, reservaAguarda, temGas, type Coordenada, type Loja, type Mota, type Tamanho } from '../lib/tipos';
 import { Pino } from '../components/Pino';
 import { Mapa, type MapaRef } from '../components/Mapa';
 import { MenuPerfil } from '../components/MenuPerfil';
 import { Cabecalho } from '../components/Tema';
 import { EscolherEstrelas, NotaResumo, SeloVerificada } from '../components/Estrelas';
 import { Denunciar } from '../components/Denunciar';
-import { Aviso, Botao, Etiqueta, cores } from '../components/ui';
+import { Aviso, Botao, Contador, Etiqueta, cores } from '../components/ui';
 
 type Filtro = 'todos' | 'lojas' | 'motas';
 /** aprox: só se conhece a zona da loja (o local exacto aparece depois de "Vou buscar"). */
@@ -53,6 +53,9 @@ export default function Comprador() {
   const [codigoEntrega, setCodigoEntrega] = useState<string | null>(null);
   const [codigoReserva, setCodigoReserva] = useState<string | null>(null);
   const [aReservar, setAReservar] = useState(false);
+  const [quantidade, setQuantidade] = useState(1);
+  const [aChegar, setAChegar] = useState(false);
+  const [avisoChegada, setAvisoChegada] = useState<string | null>(null);
   const [erroReserva, setErroReserva] = useState<string | null>(null);
   const [podeAvaliar, setPodeAvaliar] = useState(false);
 
@@ -109,8 +112,22 @@ export default function Comprador() {
       .then(({ data }) => setCodigoEntrega(data?.codigo ?? null));
   }, [pedidoAceite?.id]);
 
-  // Reserva "Vou buscar" activa e o seu código
+  // Reserva "Vou buscar": à espera da loja, ou aceite (activa) com o seu código
   const reserva = reservas.find(reservaActiva) ?? null;
+  const aguarda = reservas.find(reservaAguarda) ?? null;
+  const advertencias = useAdvertencias(reservas.map((r) => r.estado).join());
+  // A última reserva acabou há pouco sem botija: a loja negou, não respondeu ou cancelou
+  const ultima = reservas[0];
+  const fimRecente = (() => {
+    if (!ultima || reserva || aguarda) return null;
+    const quando = new Date(ultima.cancelada_em ?? ultima.expira_em).getTime();
+    if (Date.now() - quando > 15 * 60 * 1000) return null;
+    const nome = lojas.find((l) => l.id === ultima.loja_id)?.nome ?? 'A loja';
+    if (ultima.estado === 'recusada') return `${nome} não tem essas botijas agora. Tenta outra loja no mapa.`;
+    if (ultima.estado === 'aguarda') return `${nome} não respondeu a tempo. Tenta outra loja no mapa.`;
+    if (ultima.estado === 'cancelada_loja') return `${nome} cancelou a reserva. Desculpa! Tenta outra loja no mapa.`;
+    return null;
+  })();
   const reservaTerminada = !reserva && reservas[0]?.estado === 'levantada' ? reservas[0] : null;
   useEffect(() => {
     setCodigoReserva(null);
@@ -231,14 +248,48 @@ export default function Comprador() {
     if (!meuId) return;
     setAReservar(true);
     setErroReserva(null);
-    const { error } = await supabase.from('reservas').insert({ comprador_id: meuId, loja_id: loja.id, tamanho, quantidade: 1 });
+    // O servidor decide o estado ("aguarda"): a loja tem 5 minutos para confirmar
+    const { error } = await supabase.from('reservas').insert({ comprador_id: meuId, loja_id: loja.id, tamanho, quantidade });
     setAReservar(false);
     if (error) setErroReserva(error.message);
   }
 
-  async function cancelarReserva() {
+  /** Pergunta antes de cancelar e diz quanto tempo fica sem poder reservar. */
+  function cancelarReserva(id: string) {
+    const hoje = new Date().toDateString();
+    const jaHoje = reservas.filter((r) => r.estado === 'cancelada' && r.cancelada_em && new Date(r.cancelada_em).toDateString() === hoje).length;
+    const espera = jaHoje === 0 ? '10 minutos' : jaHoje === 1 ? '1 hora' : 'até amanhã';
+    Alert.alert(
+      'Cancelar a reserva?',
+      `Se cancelares, só podes reservar outra vez ${jaHoje >= 2 ? 'amanhã' : `daqui a ${espera}`}.\n\nCancelamentos no mesmo dia: 1.º → 10 min · 2.º → 1 hora · 3.º → só amanhã.`,
+      [
+        { text: 'Não', style: 'cancel' },
+        {
+          text: 'Cancelar reserva',
+          style: 'destructive',
+          onPress: async () => {
+            const { error } = await supabase.from('reservas').update({ estado: 'cancelada' }).eq('id', id);
+            if (error) Alert.alert('Não foi possível cancelar', error.message);
+          },
+        },
+      ],
+    );
+  }
+
+  /** "Estou na loja": o servidor confirma pelo GPS que estou a menos de 150 m. */
+  async function chegueiALoja() {
     if (!reserva) return;
-    await supabase.from('reservas').update({ estado: 'cancelada' }).eq('id', reserva.id);
+    if (!posicao) return setAvisoChegada('Ainda não temos a tua localização. Activa o GPS e tenta outra vez.');
+    setAChegar(true);
+    setAvisoChegada(null);
+    const { data, error } = await supabase.rpc('cheguei_a_loja', {
+      p_reserva: reserva.id,
+      p_lat: posicao.latitude,
+      p_lng: posicao.longitude,
+    });
+    setAChegar(false);
+    if (error) return setAvisoChegada(error.message);
+    if ((data as number) > 0) setAvisoChegada(`Ainda estás a ${formatarDistancia(data as number)} da loja. Toca outra vez quando lá estiveres.`);
   }
 
 
@@ -312,7 +363,34 @@ export default function Comprador() {
         <ScrollView contentContainerStyle={{ padding: 20, gap: 12, paddingBottom: insets.bottom + 24 }}>
           {erroLocalizacao && <Aviso tipo="erro">{erroLocalizacao}</Aviso>}
 
-          {/* Reserva "Vou buscar" activa */}
+          {advertencias?.comprador_bloqueado_ate ? (
+            <Aviso tipo="erro">
+              Tens {advertencias.comprador} advertências por não ires buscar reservas. Podes voltar a reservar a{' '}
+              {new Date(advertencias.comprador_bloqueado_ate).toLocaleString('pt-PT', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}.
+            </Aviso>
+          ) : (
+            (advertencias?.comprador ?? 0) > 0 && (
+              <Aviso tipo="espera">
+                Tens {advertencias?.comprador} advertência(s) por não ires buscar reservas. Com 3, ficas 7 dias sem reservar.
+              </Aviso>
+            )
+          )}
+
+          {/* Pedido "Vou buscar" à espera que a loja confirme */}
+          {aguarda && (
+            <View style={{ gap: 10 }}>
+              <Aviso tipo="espera">
+                Pedido enviado à {lojas.find((l) => l.id === aguarda.loja_id)?.nome ?? 'loja'}: {aguarda.quantidade}× botija de{' '}
+                {aguarda.tamanho.replace('kg', ' kg')}. À espera que a loja confirme que tem (até às{' '}
+                {new Date(aguarda.expira_em).toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' })}). O local e o código
+                aparecem quando a loja aceitar.
+              </Aviso>
+              <Botao titulo="Cancelar pedido" variante="perigo" onPress={() => cancelarReserva(aguarda.id)} />
+            </View>
+          )}
+          {fimRecente && <Aviso tipo="erro">{fimRecente}</Aviso>}
+
+          {/* Reserva "Vou buscar" aceite pela loja */}
           {reserva && (
             <View style={s.codigo}>
               <Text style={s.codigoRotulo}>Reserva na {lojas.find((l) => l.id === reserva.loja_id)?.nome ?? 'loja'}</Text>
@@ -324,6 +402,23 @@ export default function Comprador() {
                 {codigoReserva ? codigoReserva.split('').join(' ') : '· · · ·'}
               </Text>
               <Text style={s.codigoTexto}>Mostra este código no balcão da loja. Paga só quando levares a botija.</Text>
+              {reserva.cheguei_em ? (
+                <Aviso tipo="sucesso">📍 A loja já sabe que chegaste. Mostra o código no balcão.</Aviso>
+              ) : (
+                <>
+                  <Botao
+                    titulo="📍 Estou na loja"
+                    variante="verde"
+                    estilo={{ alignSelf: 'stretch', marginTop: 6 }}
+                    carregando={aChegar}
+                    onPress={chegueiALoja}
+                  />
+                  <Text style={s.codigoTexto}>
+                    Toca quando chegares. Se a hora acabar sem levantares e sem tocares aqui, levas uma advertência.
+                  </Text>
+                </>
+              )}
+              {avisoChegada && <Aviso tipo="erro">{avisoChegada}</Aviso>}
               {reserva.desconto_kz > 0 && (
                 <Text style={s.bonusTexto}>🎁 Bónus Tem Gás: −{formatarPreco(reserva.desconto_kz)} por botija</Text>
               )}
@@ -355,7 +450,7 @@ export default function Comprador() {
               )}
               <View style={[s.linha, { gap: 10, alignSelf: 'stretch', marginTop: 6 }]}>
                 <Botao titulo="Ver loja" variante="contorno" estilo={{ flex: 1 }} onPress={() => setSeleccionado(reserva.loja_id)} />
-                <Botao titulo="Cancelar" variante="perigo" estilo={{ flex: 1 }} onPress={cancelarReserva} />
+                <Botao titulo="Cancelar" variante="perigo" estilo={{ flex: 1 }} onPress={() => cancelarReserva(reserva.id)} />
               </View>
             </View>
           )}
@@ -541,15 +636,32 @@ export default function Comprador() {
                   )}
                   {erroReserva && <Aviso tipo="erro">{erroReserva}</Aviso>}
                   {reserva?.loja_id === item.id ? (
-                    <Aviso tipo="sucesso">Tens uma botija guardada aqui. O código, a foto e o caminho estão no cartão lá em cima.</Aviso>
+                    <Aviso tipo="sucesso">A loja guardou as tuas botijas. O código, a foto e o caminho estão no cartão lá em cima.</Aviso>
+                  ) : aguarda?.loja_id === item.id ? (
+                    <Aviso tipo="espera">À espera que a loja confirme o teu pedido (cartão lá em cima).</Aviso>
                   ) : (
-                    !reserva && (
-                      <Botao
-                        titulo={`Vou buscar · botija de ${tamanho.replace('kg', ' kg')}`}
-                        onPress={() => vouBuscar(item.dados)}
-                        carregando={aReservar}
-                        desactivado={(tamanho === '6kg' ? item.dados.stock_6kg : item.dados.stock_12kg) === 0}
-                      />
+                    !reserva &&
+                    !aguarda && (
+                      <>
+                        <Contador
+                          rotulo="Botijas"
+                          valor={quantidade}
+                          onChange={(n) =>
+                            setQuantidade(
+                              Math.max(1, Math.min(3, n, tamanho === '6kg' ? item.dados.stock_6kg : item.dados.stock_12kg)),
+                            )
+                          }
+                        />
+                        <Botao
+                          titulo={`Vou buscar · ${quantidade}× ${tamanho.replace('kg', ' kg')}`}
+                          onPress={() => vouBuscar(item.dados)}
+                          carregando={aReservar}
+                          desactivado={(tamanho === '6kg' ? item.dados.stock_6kg : item.dados.stock_12kg) < quantidade}
+                        />
+                        <Text style={[s.cinza, { textAlign: 'center' }]}>
+                          A loja confirma em até 5 minutos. Depois tens 1 hora para ir buscar (até 3 botijas).
+                        </Text>
+                      </>
                     )
                   )}
                 </>

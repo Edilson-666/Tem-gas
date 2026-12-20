@@ -9,8 +9,8 @@ import { supabase } from '../lib/supabase';
 import { useSessao } from '../lib/sessao';
 import { useLocalizacao } from '../lib/localizacao';
 import { formatarPreco, haQuantoTempo } from '../lib/formatar';
-import { useFotoLoja, useLocalLoja, usePerfilBasico, useReservas } from '../lib/dados';
-import { reservaActiva, temGas, type LocalLoja, type Loja, type Reserva } from '../lib/tipos';
+import { useAdvertencias, useFotoLoja, useLocalLoja, usePerfilBasico, useReservas } from '../lib/dados';
+import { reservaActiva, reservaAguarda, temGas, type LocalLoja, type Loja, type Reserva } from '../lib/tipos';
 import { Aviso, Botao, Campo, Contador, Etiqueta, cores } from '../components/ui';
 import { CampoPreco } from '../components/CampoPreco';
 import { AMinhaReputacao } from '../components/Estrelas';
@@ -273,6 +273,8 @@ function SeleccionarFoto(props: { dono: string; foto: string | null; onFoto: (ur
 function ClientesTemGas({ loja }: { loja: Loja }) {
   const reservas = useReservas('loja_id', loja.id);
   const activas = reservas.filter(reservaActiva);
+  const paraConfirmar = reservas.filter(reservaAguarda);
+  const advertencias = useAdvertencias(reservas.map((r) => r.estado).join());
   const [codigo, setCodigo] = useState('');
   const [aConfirmar, setAConfirmar] = useState(false);
   const [resultado, setResultado] = useState<{ tipo: 'sucesso' | 'erro'; texto: string } | null>(null);
@@ -313,6 +315,30 @@ function ClientesTemGas({ loja }: { loja: Loja }) {
   return (
     <View style={[s.cartao, { padding: 14, gap: 10 }]}>
       <Text style={{ fontSize: 16, fontWeight: '700', color: cores.tinta }}>Clientes do Tem Gás</Text>
+
+      {advertencias?.loja_bloqueada_ate ? (
+        <Aviso tipo="erro">
+          A tua loja tem {advertencias.loja} advertências e está fora do mapa até{' '}
+          {new Date(advertencias.loja_bloqueada_ate).toLocaleString('pt-PT', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}.
+        </Aviso>
+      ) : (
+        (advertencias?.loja ?? 0) > 0 && (
+          <Aviso tipo="espera">
+            A tua loja tem {advertencias?.loja} advertência(s). Com 3, sai do mapa durante 7 dias. Confirma sempre o código de quem
+            vem buscar e não aceites pedidos sem ter as botijas.
+          </Aviso>
+        )
+      )}
+
+      {/* Pedidos à espera de resposta (5 minutos) */}
+      {paraConfirmar.length > 0 && (
+        <View style={{ gap: 10 }}>
+          <Text style={{ fontSize: 15, fontWeight: '700', color: cores.laranjaEscuro }}>Para confirmar ({paraConfirmar.length})</Text>
+          {paraConfirmar.map((r) => (
+            <PedidoParaConfirmar key={r.id} reserva={r} />
+          ))}
+        </View>
+      )}
       <View style={{ flexDirection: 'row', gap: 10 }}>
         <View style={s.contador}>
           <Text style={s.contadorNumero}>{contagem?.mes ?? '–'}</Text>
@@ -345,7 +371,10 @@ function ClientesTemGas({ loja }: { loja: Loja }) {
         A caminho ({activas.length})
       </Text>
       {activas.length === 0 ? (
-        <Text style={s.cinza}>Quando alguém tocar em "Vou buscar" na tua loja, aparece aqui e recebes uma notificação.</Text>
+        <Text style={s.cinza}>
+          Quando alguém tocar em "Vou buscar" na tua loja, recebes uma notificação e o pedido aparece em "Para confirmar". Depois
+          de aceitares, o cliente aparece aqui.
+        </Text>
       ) : (
         activas.map((r) => <ClienteACaminho key={r.id} reserva={r} />)
       )}
@@ -353,8 +382,69 @@ function ClientesTemGas({ loja }: { loja: Loja }) {
   );
 }
 
+/** Pedido "Vou buscar" novo: a loja confirma que tem as botijas (e guarda-as) ou nega. */
+function PedidoParaConfirmar({ reserva }: { reserva: Reserva }) {
+  const cliente = usePerfilBasico(reserva.comprador_id);
+  const [aResponder, setAResponder] = useState<'sim' | 'nao' | null>(null);
+  const ate = new Date(reserva.expira_em).toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' });
+
+  async function responder(aceitar: boolean) {
+    setAResponder(aceitar ? 'sim' : 'nao');
+    const { error } = await supabase.rpc('responder_reserva', { p_reserva: reserva.id, p_aceitar: aceitar });
+    setAResponder(null);
+    if (error) Alert.alert('Não foi possível responder', error.message);
+  }
+
+  return (
+    <View style={s.pedido}>
+      <Text style={{ fontSize: 15, fontWeight: '700', color: cores.tinta }}>
+        {cliente?.nome ?? 'Um cliente'} quer {reserva.quantidade}× botija de {reserva.tamanho.replace('kg', ' kg')}
+      </Text>
+      <Text style={s.cinza}>
+        Tens mesmo estas botijas? Ao aceitar, ficam guardadas para este cliente durante 1 hora. Responde até às {ate}.
+      </Text>
+      <View style={{ flexDirection: 'row', gap: 10 }}>
+        <Botao
+          titulo="Negar"
+          variante="contorno"
+          estilo={{ flex: 1 }}
+          carregando={aResponder === 'nao'}
+          desactivado={aResponder !== null}
+          onPress={() => responder(false)}
+        />
+        <Botao
+          titulo="Aceitar"
+          variante="verde"
+          estilo={{ flex: 1 }}
+          carregando={aResponder === 'sim'}
+          desactivado={aResponder !== null}
+          onPress={() => responder(true)}
+        />
+      </View>
+    </View>
+  );
+}
+
 function ClienteACaminho({ reserva }: { reserva: Reserva }) {
   const cliente = usePerfilBasico(reserva.comprador_id);
+
+  function jaNaoTenho() {
+    Alert.alert(
+      'Cancelar esta reserva?',
+      'O cliente é avisado e a tua loja leva uma advertência (com 3, sai do mapa durante 7 dias). Só aceites pedidos quando tens as botijas.',
+      [
+        { text: 'Voltar', style: 'cancel' },
+        {
+          text: 'Cancelar reserva',
+          style: 'destructive',
+          onPress: async () => {
+            const { error } = await supabase.rpc('cancelar_reserva_loja', { p_reserva: reserva.id });
+            if (error) Alert.alert('Não foi possível cancelar', error.message);
+          },
+        },
+      ],
+    );
+  }
   const ate = new Date(reserva.expira_em).toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' });
   return (
     <View style={s.aCaminho}>
@@ -365,7 +455,11 @@ function ClienteACaminho({ reserva }: { reserva: Reserva }) {
           {reserva.quantidade}× {reserva.tamanho.replace('kg', ' kg')} · guardada até {ate}
           {reserva.desconto_kz > 0 ? ` · bónus −${formatarPreco(reserva.desconto_kz)}` : ''}
         </Text>
+        {reserva.cheguei_em && (
+          <Text style={{ fontSize: 14, fontWeight: '700', color: cores.verdeTexto }}>📍 Está na loja: pede-lhe o código</Text>
+        )}
       </View>
+      <Botao titulo="Já não tenho" variante="perigo" onPress={jaNaoTenho} estilo={{ minHeight: 40, paddingHorizontal: 10 }} />
     </View>
   );
 }
@@ -373,6 +467,7 @@ function ClienteACaminho({ reserva }: { reserva: Reserva }) {
 const s = StyleSheet.create({
   contador: { flex: 1, backgroundColor: cores.laranjaClaro, borderRadius: 12, padding: 12, alignItems: 'center' },
   contadorNumero: { fontSize: 28, fontWeight: '800', color: cores.laranjaEscuro },
+  pedido: { gap: 8, backgroundColor: cores.laranjaClaro, borderRadius: 12, padding: 12, borderWidth: 1, borderColor: '#EDC3A6' },
   aCaminho: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8, borderTopWidth: 1, borderColor: cores.linha },
   conteudo: { padding: 20, gap: 14, paddingBottom: 40 },
   linha: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },

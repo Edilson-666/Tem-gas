@@ -71,14 +71,36 @@ export interface Reserva {
   tamanho: Tamanho;
   quantidade: number;
   desconto_kz: number;
-  estado: 'pendente' | 'levantada' | 'cancelada';
+  /**
+   * aguarda: à espera que a loja confirme (5 min) · pendente: a loja aceitou, guardada 1 hora ·
+   * levantada · recusada (a loja negou) · cancelada (pelo cliente) · cancelada_loja (a loja cancelou depois de aceitar)
+   */
+  estado: 'aguarda' | 'pendente' | 'levantada' | 'recusada' | 'cancelada' | 'cancelada_loja';
   criado_em: string;
+  /** aguarda: prazo da loja responder; pendente: até quando a botija fica guardada. */
   expira_em: string;
   levantada_em: string | null;
+  aceite_em?: string | null;
+  cancelada_em?: string | null;
+  /** Quando o cliente tocou em "Estou na loja" (confirmado pelo GPS). */
+  cheguei_em?: string | null;
 }
 
-/** Reserva à espera do cliente e ainda dentro da hora. */
-export const reservaActiva = (r: Reserva) => r.estado === 'pendente' && new Date(r.expira_em).getTime() > Date.now();
+const dentroDoPrazo = (r: Reserva) => new Date(r.expira_em).getTime() > Date.now();
+
+/** Reserva aceite pela loja, à espera do cliente e ainda dentro da hora. */
+export const reservaActiva = (r: Reserva) => r.estado === 'pendente' && dentroDoPrazo(r);
+
+/** Pedido "Vou buscar" à espera que a loja confirme (5 minutos). */
+export const reservaAguarda = (r: Reserva) => r.estado === 'aguarda' && dentroDoPrazo(r);
+
+/** Advertências (últimos 30 dias). Com 3: 7 dias sem reservar (cliente) ou fora do mapa (loja). */
+export interface Advertencias {
+  comprador: number;
+  comprador_bloqueado_ate: string | null;
+  loja: number;
+  loja_bloqueada_ate: string | null;
+}
 
 /** Média de estrelas de uma loja ou motoqueiro. */
 export interface Nota {

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { supabase } from './supabase';
-import type { LocalLoja, Loja, Mota, Nota, Pedido, Reserva } from './tipos';
+import type { Advertencias, LocalLoja, Loja, Mota, Nota, Pedido, Reserva } from './tipos';
 
 // Uma mota que não manda a posição há mais de 10 minutos deixa de aparecer
 // (por exemplo, o motoqueiro fechou a app sem ficar offline).
@@ -157,6 +157,19 @@ export function useFotoLoja(foto: string | null | undefined) {
     };
   }, [foto]);
   return url;
+}
+
+/** As minhas advertências (como cliente e como loja). `chave` força nova leitura. */
+export function useAdvertencias(chave?: string | number) {
+  const [adv, setAdv] = useState<Advertencias | null>(null);
+  useEffect(() => {
+    let cancelado = false;
+    supabase.rpc('minhas_advertencias').then(({ data }) => !cancelado && data && setAdv(data as Advertencias));
+    return () => {
+      cancelado = true;
+    };
+  }, [chave]);
+  return adv;
 }
 
 /** Médias de estrelas de todas as lojas e motoqueiros (id → nota), em tempo real. */
