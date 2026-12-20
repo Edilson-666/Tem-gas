@@ -17,7 +17,7 @@ import { StatusBar } from 'expo-status-bar';
 import { Image } from 'expo-image';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { supabase } from '../lib/supabase';
-import type { Papel } from '../lib/tipos';
+import { gas, type Papel } from '../lib/tipos';
 import { useDocumento } from '../components/Verificacao';
 import { PROVINCIAS } from '../lib/provincias';
 import { Aviso, Botao, cores } from '../components/ui';
@@ -721,7 +721,7 @@ function AbaReservas() {
                   {r.cliente} → {r.loja}
                 </Text>
                 <Text style={s.cinza}>
-                  {r.quantidade} × {r.tamanho} · {dataHora(r.criado_em)}
+                  {r.quantidade} × {gas(r.tamanho)} · {dataHora(r.criado_em)}
                 </Text>
               </View>
               <Selo

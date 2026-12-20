@@ -7,7 +7,7 @@ import { usePedidos, usePerfilBasico } from '../lib/dados';
 import { LUANDA, useLocalizacao } from '../lib/localizacao';
 import { calcularRota, type Rota } from '../lib/rota';
 import { distanciaMetros, formatarDistancia, formatarDuracao } from '../lib/formatar';
-import type { Mota, Pedido } from '../lib/tipos';
+import { gas, type Mota, type Pedido } from '../lib/tipos';
 import { Aviso, Botao, Campo, Contador, cores } from '../components/ui';
 import { CampoPreco } from '../components/CampoPreco';
 import { Mapa, type MapaRef } from '../components/Mapa';
@@ -212,7 +212,7 @@ export default function Motoqueiro() {
           <View style={s.cartao}>
             <Text style={s.etiquetaNovo}>NOVO PEDIDO</Text>
             <Text style={s.titulo}>
-              {cliente?.nome ?? 'Cliente'} quer {actual.quantidade} botija de {actual.tamanho.replace('kg', ' kg')}
+              {cliente?.nome ?? 'Cliente'} quer {actual.quantidade} botija de {gas(actual.tamanho)}
             </Text>
             {distancia != null && <Text style={s.cinza}>A {formatarDistancia(distancia)} de ti</Text>}
             {actual.referencia && <Text style={s.cinza}>Referência: {actual.referencia}</Text>}
@@ -268,14 +268,14 @@ export default function Motoqueiro() {
         {mota && (
           <>
             <Text style={[s.titulo, { fontSize: 16 }]}>Botijas na mota</Text>
-            <Contador rotulo="Botija 6 kg" valor={mota.stock_6kg} onChange={(n) => actualizar({ stock_6kg: n })} />
-            <Contador rotulo="Botija 12 kg" valor={mota.stock_12kg} onChange={(n) => actualizar({ stock_12kg: n })} />
+            <Contador rotulo="Gás laranja" valor={mota.stock_12kg} onChange={(n) => actualizar({ stock_12kg: n })} />
+            <Contador rotulo="Gás azul" valor={mota.stock_6kg} onChange={(n) => actualizar({ stock_6kg: n })} />
             <View style={[s.linha, { gap: 10, alignItems: 'flex-start' }]}>
               <View style={{ flex: 1 }}>
-                <CampoPreco rotulo="Preço 6 kg (Kz)" valor={mota.preco_6kg} onGuardar={(v) => actualizar({ preco_6kg: v })} />
+                <CampoPreco rotulo="Preço gás laranja (Kz)" valor={mota.preco_12kg} onGuardar={(v) => actualizar({ preco_12kg: v })} />
               </View>
               <View style={{ flex: 1 }}>
-                <CampoPreco rotulo="Preço 12 kg (Kz)" valor={mota.preco_12kg} onGuardar={(v) => actualizar({ preco_12kg: v })} />
+                <CampoPreco rotulo="Preço gás azul (Kz)" valor={mota.preco_6kg} onGuardar={(v) => actualizar({ preco_6kg: v })} />
               </View>
             </View>
           </>

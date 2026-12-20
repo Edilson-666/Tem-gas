@@ -1,5 +1,17 @@
 export type Papel = 'comprador' | 'vendedor' | 'motoqueiro';
 export type Tamanho = '6kg' | '12kg';
+
+/**
+ * Em Angola as botijas conhecem-se pela cor: 12kg = gás laranja, 6kg = gás azul.
+ * (Os valores guardados continuam '12kg' / '6kg'; só muda o que a pessoa lê.)
+ */
+export const NOME_GAS: Record<Tamanho, string> = { '12kg': 'Gás laranja', '6kg': 'Gás azul' };
+export const COR_GAS: Record<Tamanho, string> = { '12kg': '#EA580C', '6kg': '#1C64F2' };
+export const nomeGas = (t: string) => NOME_GAS[t as Tamanho] ?? t;
+/** "gás laranja" — para o meio de uma frase. */
+export const gas = (t: string) => nomeGas(t).toLowerCase();
+/** Ordem em que aparecem: laranja primeiro. */
+export const TAMANHOS: Tamanho[] = ['12kg', '6kg'];
 export type EstadoPedido = 'pendente' | 'aceite' | 'recusado' | 'cancelado' | 'entregue';
 
 export interface Perfil {

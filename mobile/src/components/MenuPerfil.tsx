@@ -240,7 +240,7 @@ export function PerfilConteudo({ onFechar }: { onFechar?: () => void }) {
     blocos = [
       { icone: 'account-group', valor: `${resumo?.clientesMes ?? '–'}`, texto: 'clientes este mês' },
       { icone: 'trending-up', valor: `${resumo?.clientesTotal ?? '–'}`, texto: 'clientes no total' },
-      { icone: 'gas-cylinder', valor: l ? `${l.stock_6kg} · ${l.stock_12kg}` : '–', texto: 'botijas 6 / 12 kg' },
+      { icone: 'gas-cylinder', valor: l ? `${l.stock_12kg} · ${l.stock_6kg}` : '–', texto: 'botijas laranja / azul' },
       {
         icone: 'gift-outline',
         valor: l ? ((l.desconto_kz ?? 0) > 0 ? `−${formatarPreco(l.desconto_kz ?? 0)}` : 'Sem bónus') : '–',
@@ -260,7 +260,7 @@ export function PerfilConteudo({ onFechar }: { onFechar?: () => void }) {
     blocos = [
       { icone: 'check-decagram', valor: `${resumo?.entregas ?? '–'}`, texto: 'entregas feitas' },
       { icone: 'star', valor: resumo?.nota?.total ? resumo.nota.media.toFixed(1).replace('.', ',') : '–', texto: 'nota média' },
-      { icone: 'gas-cylinder', valor: m ? `${m.stock_6kg} · ${m.stock_12kg}` : '–', texto: 'botijas 6 / 12 kg' },
+      { icone: 'gas-cylinder', valor: m ? `${m.stock_12kg} · ${m.stock_6kg}` : '–', texto: 'botijas laranja / azul' },
       { icone: 'map-marker-radius', valor: m?.disponivel ? 'No mapa' : 'Fora', texto: 'visível aos clientes' },
     ];
   } else {

@@ -4,7 +4,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { supabase } from '../lib/supabase';
 import { useSessao } from '../lib/sessao';
 import { formatarPreco } from '../lib/formatar';
-import type { Loja, Papel, Pedido, Reserva } from '../lib/tipos';
+import { gas, type Loja, type Papel, type Pedido, type Reserva } from '../lib/tipos';
 import { Cabecalho, Fundo, TituloCabecalho } from '../components/Tema';
 import { cores } from '../components/ui';
 import { ClientesTemGas } from './Vendedor';
@@ -107,7 +107,7 @@ export default function Reservas({ visivel }: { visivel: boolean }) {
           id: x.id,
           icone: 'storefront-outline',
           titulo: nomesLojas.get(x.loja_id) ?? 'Loja',
-          detalhe: `${x.quantidade}× botija de ${x.tamanho.replace('kg', ' kg')}${x.estado === 'levantada' && x.desconto_kz > 0 ? ` · poupaste ${formatarPreco(x.desconto_kz * x.quantidade)}` : ''}`,
+          detalhe: `${x.quantidade}× botija de ${gas(x.tamanho)}${x.estado === 'levantada' && x.desconto_kz > 0 ? ` · poupaste ${formatarPreco(x.desconto_kz * x.quantidade)}` : ''}`,
           quando: dia(x.criado_em),
           estado: estadoReserva(x),
         })),
@@ -117,7 +117,7 @@ export default function Reservas({ visivel }: { visivel: boolean }) {
           id: x.id,
           icone: 'rickshaw',
           titulo: nomesMotas.get(x.mota_id) ?? 'Motoqueiro',
-          detalhe: `${x.quantidade}× botija de ${x.tamanho.replace('kg', ' kg')}`,
+          detalhe: `${x.quantidade}× botija de ${gas(x.tamanho)}`,
           quando: dia(x.criado_em),
           estado: estadoPedido(x),
         })),
@@ -140,7 +140,7 @@ export default function Reservas({ visivel }: { visivel: boolean }) {
             id: x.id,
             icone: 'account-outline',
             titulo: clientes.get(x.comprador_id) ?? 'Cliente',
-            detalhe: `${x.quantidade}× botija de ${x.tamanho.replace('kg', ' kg')}`,
+            detalhe: `${x.quantidade}× botija de ${gas(x.tamanho)}`,
             quando: dia(x.criado_em),
             estado: estadoReserva(x),
           })),
@@ -161,7 +161,7 @@ export default function Reservas({ visivel }: { visivel: boolean }) {
           id: x.id,
           icone: 'account-outline',
           titulo: clientes.get(x.comprador_id) ?? 'Cliente',
-          detalhe: `${x.quantidade}× botija de ${x.tamanho.replace('kg', ' kg')}${x.referencia ? ` · ${x.referencia}` : ''}`,
+          detalhe: `${x.quantidade}× botija de ${gas(x.tamanho)}${x.referencia ? ` · ${x.referencia}` : ''}`,
           quando: dia(x.criado_em),
           estado: estadoPedido(x),
         })),

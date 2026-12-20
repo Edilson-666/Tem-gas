@@ -10,7 +10,7 @@ import { useSessao } from '../lib/sessao';
 import { useLocalizacao } from '../lib/localizacao';
 import { formatarPreco, haQuantoTempo } from '../lib/formatar';
 import { useAdvertencias, useFotoLoja, useLocalLoja, usePerfilBasico, useReservas } from '../lib/dados';
-import { reservaActiva, reservaAguarda, temGas, type LocalLoja, type Loja, type Reserva } from '../lib/tipos';
+import { gas, reservaActiva, reservaAguarda, temGas, type LocalLoja, type Loja, type Reserva } from '../lib/tipos';
 import { Aviso, Botao, Campo, Contador, Etiqueta, cores } from '../components/ui';
 import { CampoPreco } from '../components/CampoPreco';
 import { AMinhaReputacao } from '../components/Estrelas';
@@ -181,16 +181,16 @@ function PainelLoja(props: { loja: Loja; onMudou: (l: Loja) => void }) {
         </View>
 
         <Text style={s.rotulo}>Botijas em stock</Text>
-        <Contador rotulo="Botija 6 kg" valor={loja.stock_6kg} onChange={(n) => actualizar({ stock_6kg: n })} />
-        <Contador rotulo="Botija 12 kg" valor={loja.stock_12kg} onChange={(n) => actualizar({ stock_12kg: n })} />
+        <Contador rotulo="Gás laranja" valor={loja.stock_12kg} onChange={(n) => actualizar({ stock_12kg: n })} />
+        <Contador rotulo="Gás azul" valor={loja.stock_6kg} onChange={(n) => actualizar({ stock_6kg: n })} />
         <Botao titulo="Acabou tudo" variante="perigo" onPress={() => actualizar({ stock_6kg: 0, stock_12kg: 0 })} />
 
         <View style={[s.linha, { gap: 10, alignItems: 'flex-start' }]}>
           <View style={{ flex: 1 }}>
-            <CampoPreco rotulo="Preço 6 kg (Kz)" valor={loja.preco_6kg} onGuardar={(v) => actualizar({ preco_6kg: v })} />
+            <CampoPreco rotulo="Preço gás laranja (Kz)" valor={loja.preco_12kg} onGuardar={(v) => actualizar({ preco_12kg: v })} />
           </View>
           <View style={{ flex: 1 }}>
-            <CampoPreco rotulo="Preço 12 kg (Kz)" valor={loja.preco_12kg} onGuardar={(v) => actualizar({ preco_12kg: v })} />
+            <CampoPreco rotulo="Preço gás azul (Kz)" valor={loja.preco_6kg} onGuardar={(v) => actualizar({ preco_6kg: v })} />
           </View>
         </View>
 
@@ -306,7 +306,7 @@ export function ClientesTemGas({ loja }: { loja: Loja }) {
     const desconto = r.desconto_kz ? ` Dá ${formatarPreco(r.desconto_kz * (r.quantidade ?? 1))} de desconto (Bónus Tem Gás).` : '';
     setResultado({
       tipo: 'sucesso',
-      texto: `✅ ${r.nome ?? 'Cliente'} levou ${r.quantidade}× botija de ${r.tamanho?.replace('kg', ' kg')}. O stock já foi actualizado.${desconto}`,
+      texto: `✅ ${r.nome ?? 'Cliente'} levou ${r.quantidade}× botija de ${gas(r.tamanho ?? '')}. O stock já foi actualizado.${desconto}`,
     });
   }
 
@@ -424,7 +424,7 @@ function PedidoParaConfirmar({ reserva }: { reserva: Reserva }) {
   return (
     <View style={s.pedido}>
       <Text style={{ fontSize: 15, fontWeight: '700', color: cores.tinta }}>
-        {cliente?.nome ?? 'Um cliente'} quer {reserva.quantidade}× botija de {reserva.tamanho.replace('kg', ' kg')}
+        {cliente?.nome ?? 'Um cliente'} quer {reserva.quantidade}× botija de {gas(reserva.tamanho)}
       </Text>
       <Text style={s.cinza}>
         Tens mesmo estas botijas? Ao aceitar, ficam guardadas para este cliente durante 1 hora. Responde até às {ate}.
@@ -478,7 +478,7 @@ function ClienteACaminho({ reserva }: { reserva: Reserva }) {
       <View style={{ flex: 1 }}>
         <Text style={{ fontSize: 15, fontWeight: '600', color: cores.tinta }}>{cliente?.nome ?? 'Cliente'}</Text>
         <Text style={s.cinza}>
-          {reserva.quantidade}× {reserva.tamanho.replace('kg', ' kg')} · guardada até {ate}
+          {reserva.quantidade}× {gas(reserva.tamanho)} · guardada até {ate}
           {reserva.desconto_kz > 0 ? ` · bónus −${formatarPreco(reserva.desconto_kz)}` : ''}
         </Text>
       </View>

@@ -11,7 +11,7 @@ import { useAdvertencias, useFotoLoja, useLocalLoja, useLojas, useMotasDisponive
 import { LUANDA, useLocalizacao } from '../lib/localizacao';
 import { calcularRota, type Rota } from '../lib/rota';
 import { distanciaMetros, formatarDistancia, formatarDuracao, formatarPreco, haQuantoTempo } from '../lib/formatar';
-import { reservaActiva, reservaAguarda, temGas, type Coordenada, type Loja, type Mota, type Tamanho } from '../lib/tipos';
+import { COR_GAS, TAMANHOS, gas, nomeGas, reservaActiva, reservaAguarda, temGas, type Coordenada, type Loja, type Mota, type Tamanho } from '../lib/tipos';
 import { Pino } from '../components/Pino';
 import { Mapa, type MapaRef } from '../components/Mapa';
 import { Cabecalho } from '../components/Tema';
@@ -360,7 +360,7 @@ export default function Comprador() {
             <View style={{ gap: 10 }}>
               <Aviso tipo="espera">
                 Pedido enviado à {lojas.find((l) => l.id === aguarda.loja_id)?.nome ?? 'loja'}: {aguarda.quantidade}× botija de{' '}
-                {aguarda.tamanho.replace('kg', ' kg')}. À espera que a loja confirme que tem (até às{' '}
+                {gas(aguarda.tamanho)}. À espera que a loja confirme que tem (até às{' '}
                 {new Date(aguarda.expira_em).toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' })}). O local e o código
                 aparecem quando a loja aceitar.
               </Aviso>
@@ -374,7 +374,7 @@ export default function Comprador() {
             <View style={s.codigo}>
               <Text style={s.codigoRotulo}>Reserva na {lojas.find((l) => l.id === reserva.loja_id)?.nome ?? 'loja'}</Text>
               <Text style={s.codigoTexto}>
-                {reserva.quantidade}× botija de {reserva.tamanho.replace('kg', ' kg')} · guardada até{' '}
+                {reserva.quantidade}× botija de {gas(reserva.tamanho)} · guardada até{' '}
                 {new Date(reserva.expira_em).toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' })}
               </Text>
               <Text style={s.codigoNumero} accessibilityLabel={`Código ${codigoReserva?.split('').join(' ') ?? ''}`}>
@@ -432,7 +432,7 @@ export default function Comprador() {
             <View style={{ gap: 10 }}>
               {pedidoActivo.estado === 'pendente' ? (
                 <Aviso tipo="espera">
-                  Pedido enviado ({pedidoActivo.tamanho}). À espera que {motoqueiro?.nome ?? 'o motoqueiro'} aceite…
+                  Pedido enviado ({gas(pedidoActivo.tamanho)}). À espera que {motoqueiro?.nome ?? 'o motoqueiro'} aceite…
                 </Aviso>
               ) : (
                 <>
@@ -567,7 +567,7 @@ export default function Comprador() {
               )}
 
               <View style={[s.linha, { gap: 10 }]}>
-                {(['6kg', '12kg'] as const).map((t) => {
+                {TAMANHOS.map((t) => {
                   const stock = t === '6kg' ? item.dados.stock_6kg : item.dados.stock_12kg;
                   const preco = t === '6kg' ? item.dados.preco_6kg : item.dados.preco_12kg;
                   const escolhido = tamanho === t && stock > 0;
@@ -581,7 +581,10 @@ export default function Comprador() {
                       style={[s.tamanho, escolhido && { borderColor: cores.laranja, borderWidth: 2 }]}
                     >
                       <View style={s.linha}>
-                        <Text style={s.itemNome}>Botija {t.replace('kg', ' kg')}</Text>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 }}>
+                          <View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: COR_GAS[t] }} />
+                          <Text style={s.itemNome}>{nomeGas(t)}</Text>
+                        </View>
                         <Text style={{ fontSize: 12, fontWeight: '600', color: stock > 0 ? cores.verdeTexto : cores.vermelho }}>
                           {stock > 0 ? 'Tem' : 'Acabou'}
                         </Text>
@@ -620,7 +623,7 @@ export default function Comprador() {
                           }
                         />
                         <Botao
-                          titulo={`Vou buscar · ${quantidade}× ${tamanho.replace('kg', ' kg')}`}
+                          titulo={`Vou buscar · ${quantidade}× ${gas(tamanho)}`}
                           onPress={() => vouBuscar(item.dados)}
                           carregando={aReservar}
                           desactivado={(tamanho === '6kg' ? item.dados.stock_6kg : item.dados.stock_12kg) < quantidade}
@@ -643,7 +646,7 @@ export default function Comprador() {
               )}
               {item.tipo === 'mota' && item.id !== meuId && temGas(item.dados) && !pedidoActivo && (
                 <Botao
-                  titulo={`Pedir botija de ${tamanho.replace('kg', ' kg')}`}
+                  titulo={`Pedir botija de ${gas(tamanho)}`}
                   onPress={() => pedirMota(item.dados)}
                   carregando={aPedir}
                   desactivado={!posicao}
