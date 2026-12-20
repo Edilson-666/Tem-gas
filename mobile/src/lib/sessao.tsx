@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
+import { AppState } from 'react-native';
 import type { Session } from '@supabase/supabase-js';
 import { supabase } from './supabase';
 import type { Papel, Perfil } from './tipos';
@@ -41,6 +42,14 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
     });
     return () => data.subscription.unsubscribe();
   }, [carregarPerfil]);
+
+  // Ao voltar à app, relê o perfil (ex.: o administrador acabou de verificar a conta)
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (estado) => {
+      if (estado === 'active') carregarPerfil(sessao);
+    });
+    return () => sub.remove();
+  }, [carregarPerfil, sessao]);
 
   const valor: EstadoSessao = {
     carregando,

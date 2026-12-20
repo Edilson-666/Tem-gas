@@ -3,6 +3,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import type { Nota } from '../lib/tipos';
 import { useNotas } from '../lib/dados';
 import { cores } from './ui';
+import { AvisoVerificar } from './Verificacao';
 
 const AMARELO = '#E8A317';
 
@@ -73,9 +74,7 @@ export function AMinhaReputacao({ alvoId, verificada, quem }: { alvoId: string; 
       {verificada ? (
         <SeloVerificada texto={quem === 'loja' ? 'Loja verificada pela equipa Tem Gás' : 'Motoqueiro verificado pela equipa Tem Gás'} />
       ) : (
-        <Text style={{ fontSize: 13, color: cores.cinza }}>
-          Ainda sem o selo ✓ de verificado. A equipa do Tem Gás confirma pessoalmente os vendedores para lhes dar o selo.
-        </Text>
+        <AvisoVerificar para={quem} />
       )}
     </View>
   );

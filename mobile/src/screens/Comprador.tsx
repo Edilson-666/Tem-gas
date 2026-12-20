@@ -5,6 +5,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { supabase } from '../lib/supabase';
 import { useSessao } from '../lib/sessao';
+import { useMudarSeparador } from '../components/BarraInferior';
+import { pedirParaVerificar } from '../components/Verificacao';
 import { useAdvertencias, useFotoLoja, useLocalLoja, useLojas, useMotasDisponiveis, useNotas, usePedidos, usePerfilBasico, useReservas } from '../lib/dados';
 import { LUANDA, useLocalizacao } from '../lib/localizacao';
 import { calcularRota, type Rota } from '../lib/rota';
@@ -30,8 +32,9 @@ function abrirNoGoogleMaps(destino: Coordenada) {
 }
 
 export default function Comprador() {
-  const { sessao } = useSessao();
+  const { sessao, perfil } = useSessao();
   const meuId = sessao?.user.id;
+  const mudarSeparador = useMudarSeparador();
   const { posicao, erro: erroLocalizacao } = useLocalizacao(15000);
   const lojas = useLojas();
   const motas = useMotasDisponiveis();
@@ -203,6 +206,7 @@ export default function Comprador() {
 
   async function pedirMota(mota: Mota) {
     if (!meuId || !posicao) return;
+    if (!perfil?.verificado) return pedirParaVerificar(() => mudarSeparador('perfil'));
     setAPedir(true);
     setErroPedido(null);
     const { error } = await supabase.from('pedidos').insert({
@@ -243,6 +247,7 @@ export default function Comprador() {
 
   async function vouBuscar(loja: Loja) {
     if (!meuId) return;
+    if (!perfil?.verificado) return pedirParaVerificar(() => mudarSeparador('perfil'));
     setAReservar(true);
     setErroReserva(null);
     // O servidor decide o estado ("aguarda"): a loja tem 5 minutos para confirmar

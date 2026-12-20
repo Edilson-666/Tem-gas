@@ -10,15 +10,21 @@ export interface Perfil {
   criado_em?: string;
   /** Conta de administrador (só se muda no Supabase). */
   admin?: boolean;
+  /** Conta verificada pelo administrador: só assim pode comprar e vender. */
+  verificado?: boolean;
+  provincia?: string | null;
+  cidade?: string | null;
 }
 
 /** Pedido de verificação de identidade (lojas e motoqueiros). */
 export interface Verificacao {
   id: string;
   perfil_id: string;
-  papel: 'vendedor' | 'motoqueiro';
+  papel: Papel;
   nome_completo: string;
   numero_bi: string;
+  provincia?: string | null;
+  cidade?: string | null;
   foto_bi_frente: string;
   foto_bi_verso: string;
   foto_rosto: string;

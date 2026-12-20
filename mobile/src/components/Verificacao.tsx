@@ -5,6 +5,9 @@ import * as ImagePicker from 'expo-image-picker';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { supabase } from '../lib/supabase';
 import type { Verificacao } from '../lib/tipos';
+import { PROVINCIAS } from '../lib/provincias';
+import { useSessao } from '../lib/sessao';
+import { useMudarSeparador } from './BarraInferior';
 import { Aviso, Botao, Campo, cores } from './ui';
 
 type Foto = 'frente' | 'verso' | 'rosto';
@@ -83,9 +86,71 @@ export function useDocumento(caminho: string | null | undefined) {
   return url;
 }
 
+/** Escolher a província (botões) — usado na verificação e em "Os meus dados". */
+export function EscolherProvincia({ valor, onChange }: { valor: string; onChange: (p: string) => void }) {
+  return (
+    <View style={{ gap: 6 }}>
+      <Text style={s.rotulo}>Província</Text>
+      <View style={s.chips}>
+        {PROVINCIAS.map((p) => {
+          const activa = p === valor;
+          return (
+            <Pressable
+              key={p}
+              accessibilityRole="radio"
+              accessibilityState={{ selected: activa }}
+              onPress={() => onChange(p)}
+              style={[s.chip, activa && s.chipActivo]}
+            >
+              <Text style={[s.chipTexto, activa && { color: '#FFFFFF', fontWeight: '700' }]}>{p}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
+
 /**
- * Painel "Verificação de identidade" (lojas e motoqueiros): mostra o estado e, se ainda não
- * foi aprovada nem está em análise, o formulário com nome, nº do BI e três fotos.
+ * Aviso para quem ainda não está verificado, com botão que abre o Perfil.
+ * `para`: o que fica bloqueado (comprar, aparecer no mapa como loja ou como mota).
+ */
+export function AvisoVerificar({ para }: { para: 'comprar' | 'loja' | 'mota' }) {
+  const { perfil } = useSessao();
+  const mudar = useMudarSeparador();
+  if (!perfil || perfil.verificado) return null;
+  const texto =
+    para === 'comprar'
+      ? 'Para comprar gás tens de verificar a tua conta. Só demora um minuto: BI e uma foto tua.'
+      : para === 'loja'
+        ? 'A tua loja ainda NÃO aparece no mapa. Verifica a tua conta (BI e uma foto tua) e o administrador aprova.'
+        : 'A tua mota ainda NÃO aparece no mapa. Verifica a tua conta (BI e uma foto tua) e o administrador aprova.';
+  return (
+    <View style={s.aviso}>
+      <View style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start' }}>
+        <MaterialCommunityIcons name="shield-alert-outline" size={24} color={cores.ambarTexto} />
+        <Text style={s.avisoTexto}>{texto}</Text>
+      </View>
+      <Botao titulo="Verificar a minha conta" onPress={() => mudar('perfil')} />
+    </View>
+  );
+}
+
+/** Pergunta se quer verificar agora (quando tenta comprar sem estar verificado). */
+export function pedirParaVerificar(abrirPerfil: () => void) {
+  Alert.alert(
+    'Verifica a tua conta',
+    'Para comprar gás, primeiro o administrador do Tem Gás tem de verificar a tua conta. Envia o teu BI e uma foto tua — só demora um minuto.',
+    [
+      { text: 'Agora não', style: 'cancel' },
+      { text: 'Verificar agora', onPress: abrirPerfil },
+    ],
+  );
+}
+
+/**
+ * Painel "Verificação de identidade": mostra o estado e, se ainda não foi aprovada nem está
+ * em análise, o formulário com nome, nº do BI, província, cidade e três fotos.
  */
 export function PainelVerificacao(props: {
   id: string;
@@ -96,13 +161,16 @@ export function PainelVerificacao(props: {
   const v = props.verificacao;
   const [nome, setNome] = useState(v?.nome_completo ?? '');
   const [bi, setBi] = useState(v?.numero_bi ?? '');
+  const { perfil, recarregarPerfil } = useSessao();
+  const [provincia, setProvincia] = useState(v?.provincia ?? perfil?.provincia ?? '');
+  const [cidade, setCidade] = useState(v?.cidade ?? perfil?.cidade ?? '');
   const [fotos, setFotos] = useState<Partial<Record<Foto, string>>>({});
   const [aEnviarFoto, setAEnviarFoto] = useState<Foto | null>(null);
   const [aEnviar, setAEnviar] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
 
   if (props.verificada || v?.estado === 'aprovada') {
-    return <Aviso tipo="sucesso">A tua identidade foi verificada. Os clientes vêem o selo de verificado ao lado do teu nome.</Aviso>;
+    return <Aviso tipo="sucesso">A tua conta está verificada. Já podes comprar e vender no Tem Gás.</Aviso>;
   }
   if (v?.estado === 'pendente') {
     return (
@@ -130,18 +198,23 @@ export function PainelVerificacao(props: {
   async function submeter() {
     if (nome.trim().length < 5) return setErro('Escreve o teu nome completo, como está no BI.');
     if (bi.replace(/\s/g, '').length < 6) return setErro('Escreve o número do BI.');
+    if (!provincia) return setErro('Escolhe a tua província.');
+    if (cidade.trim().length < 2) return setErro('Escreve a tua cidade ou município.');
     if (!fotos.frente || !fotos.verso || !fotos.rosto) return setErro('Faltam fotos: precisamos das três.');
     setErro(null);
     setAEnviar(true);
     const { error } = await supabase.rpc('pedir_verificacao', {
       p_nome: nome.trim(),
       p_bi: bi,
+      p_provincia: provincia,
+      p_cidade: cidade.trim(),
       p_frente: fotos.frente,
       p_verso: fotos.verso,
       p_rosto: fotos.rosto,
     });
     setAEnviar(false);
     if (error) return setErro(error.message);
+    await recarregarPerfil();
     props.onEnviada(await minhaVerificacao(props.id));
   }
 
@@ -151,11 +224,13 @@ export function PainelVerificacao(props: {
         <Aviso tipo="erro">Não foi aprovada{v.motivo ? `: ${v.motivo}` : ''}. Corrige e envia de novo.</Aviso>
       ) : (
         <Text style={s.cinza}>
-          Ganha o selo de verificado e a confiança dos clientes. Os documentos só são vistos pela equipa Tem Gás.
+          Para comprar e vender no Tem Gás, a tua conta tem de ser verificada. Os documentos só são vistos pelo administrador.
         </Text>
       )}
       <Campo rotulo="Nome completo (como no BI)" value={nome} onChangeText={setNome} autoCapitalize="words" maxLength={80} />
       <Campo rotulo="Número do BI" value={bi} onChangeText={setBi} autoCapitalize="characters" maxLength={20} placeholder="000000000LA000" />
+      <EscolherProvincia valor={provincia} onChange={setProvincia} />
+      <Campo rotulo="Cidade ou município" value={cidade} onChangeText={setCidade} autoCapitalize="words" maxLength={60} placeholder="Ex.: Viana, Lobito, Lubango" />
       {FOTOS.map((f) => (
         <FotoDocumento
           key={f.id}
@@ -212,6 +287,13 @@ function FotoDocumento(props: {
 
 const s = StyleSheet.create({
   cinza: { fontSize: 13, lineHeight: 18, color: cores.cinza },
+  rotulo: { fontSize: 14, fontWeight: '600', color: cores.tinta },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  chip: { borderWidth: 1, borderColor: '#EDC3A6', borderRadius: 16, paddingHorizontal: 11, minHeight: 34, justifyContent: 'center', backgroundColor: '#FFFFFF' },
+  chipActivo: { backgroundColor: cores.laranja, borderColor: cores.laranja },
+  chipTexto: { fontSize: 13, color: cores.tinta },
+  aviso: { backgroundColor: cores.ambarClaro, borderRadius: 14, padding: 12, gap: 10 },
+  avisoTexto: { flex: 1, fontSize: 14, lineHeight: 20, color: cores.ambarTexto },
   foto: {
     flexDirection: 'row',
     alignItems: 'center',

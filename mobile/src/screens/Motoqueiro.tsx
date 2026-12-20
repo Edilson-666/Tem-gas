@@ -12,6 +12,7 @@ import { Aviso, Botao, Campo, Contador, cores } from '../components/ui';
 import { CampoPreco } from '../components/CampoPreco';
 import { Mapa, type MapaRef } from '../components/Mapa';
 import { AMinhaReputacao } from '../components/Estrelas';
+import { AvisoVerificar } from '../components/Verificacao';
 import { Cabecalho, Fundo } from '../components/Tema';
 
 export default function Motoqueiro() {
@@ -167,6 +168,12 @@ export default function Motoqueiro() {
           </View>
         </View>
       </Cabecalho>
+
+      {!perfil?.verificado && (
+        <View style={{ paddingHorizontal: 12, paddingTop: 12 }}>
+          <AvisoVerificar para="mota" />
+        </View>
+      )}
 
       {/* Mapa */}
       <View style={{ height: 280 }}>

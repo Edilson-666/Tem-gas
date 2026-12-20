@@ -147,3 +147,10 @@ No painel: números do dia, verificações de identidade (BI frente e verso + fo
 pessoas (pesquisa, dar/tirar o selo, esconder/mostrar no mapa), denúncias e reservas (perdoar castigos).
 Lojas e motoqueiros enviam a verificação em Perfil → Verificação de identidade. Os documentos ficam numa pasta
 privada (`documentos`) que só a própria pessoa e o administrador conseguem abrir.
+
+### Verificação obrigatória (supabase/verificacao-todos.sql)
+
+- Quem entra pode ver o mapa. Para **comprar** (reservar ou pedir a uma mota) a conta tem de estar verificada.
+- Lojas e motas só aparecem no mapa depois de verificadas. Só o administrador aprova.
+- Cada pessoa indica a província e a cidade (ao criar o perfil, na verificação ou em "Os meus dados").
+  No painel: Resumo → "Por província", e o filtro por província em Pessoas.

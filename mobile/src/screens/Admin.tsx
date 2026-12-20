@@ -19,6 +19,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { supabase } from '../lib/supabase';
 import type { Papel } from '../lib/tipos';
 import { useDocumento } from '../components/Verificacao';
+import { PROVINCIAS } from '../lib/provincias';
 import { Aviso, Botao, cores } from '../components/ui';
 
 type Icone = keyof typeof MaterialCommunityIcons.glyphMap;
@@ -33,6 +34,7 @@ const ABAS: { id: Aba; titulo: string; icone: Icone }[] = [
   { id: 'reservas', titulo: 'Reservas', icone: 'receipt-text-outline' },
 ];
 const NOME_PAPEL: Record<Papel, string> = { comprador: 'Cliente', vendedor: 'Loja', motoqueiro: 'Motoqueiro' };
+const ICONE_PAPEL: Record<Papel, Icone> = { comprador: 'account', vendedor: 'storefront', motoqueiro: 'rickshaw' };
 const MOTIVOS_DENUNCIA: Record<string, string> = {
   golpe: 'Golpe',
   pagamento_adiantado: 'Pediu pagamento adiantado',
@@ -54,6 +56,8 @@ const ESTADOS_RESERVA: Record<string, string> = {
 
 interface Resumo {
   pessoas: number;
+  verificados: number;
+  provincias: { provincia: string; total: number; compradores: number; vendedores: number }[];
   compradores: number;
   vendedores: number;
   motoqueiros: number;
@@ -76,9 +80,11 @@ interface Resumo {
 interface PedidoVerificacao {
   id: string;
   perfil_id: string;
-  papel: 'vendedor' | 'motoqueiro';
+  papel: Papel;
   nome_completo: string;
   numero_bi: string;
+  provincia: string | null;
+  cidade: string | null;
   foto_bi_frente: string;
   foto_bi_verso: string;
   foto_rosto: string;
@@ -94,6 +100,9 @@ interface Pessoa {
   nome: string;
   papel: Papel;
   admin: boolean;
+  verificado: boolean;
+  provincia: string | null;
+  cidade: string | null;
   criado_em: string;
   telefone: string | null;
   email: string | null;
@@ -144,6 +153,11 @@ export default function Admin() {
   const insets = useSafeAreaInsets();
   const [aba, setAba] = useState<Aba>('resumo');
   const [pendentes, setPendentes] = useState(0);
+  const [provincia, setProvincia] = useState<string | null>(null);
+  const abrirProvincia = useCallback((p: string) => {
+    setProvincia(p);
+    setAba('pessoas');
+  }, []);
 
   return (
     <View style={s.ecra}>
@@ -179,9 +193,9 @@ export default function Admin() {
         </ScrollView>
       </View>
       <View style={s.folha}>
-        {aba === 'resumo' && <AbaResumo onPendentes={setPendentes} onAbrir={setAba} />}
+        {aba === 'resumo' && <AbaResumo onPendentes={setPendentes} onAbrir={setAba} onProvincia={abrirProvincia} />}
         {aba === 'verificar' && <AbaVerificar onPendentes={setPendentes} />}
-        {aba === 'pessoas' && <AbaPessoas />}
+        {aba === 'pessoas' && <AbaPessoas provincia={provincia} onProvincia={setProvincia} />}
         {aba === 'denuncias' && <AbaDenuncias />}
         {aba === 'reservas' && <AbaReservas />}
       </View>
@@ -233,7 +247,15 @@ function Vazio({ texto }: { texto: string }) {
 }
 
 // ---------------------------------------------------------------- Resumo
-function AbaResumo({ onPendentes, onAbrir }: { onPendentes: (n: number) => void; onAbrir: (a: Aba) => void }) {
+function AbaResumo({
+  onPendentes,
+  onAbrir,
+  onProvincia,
+}: {
+  onPendentes: (n: number) => void;
+  onAbrir: (a: Aba) => void;
+  onProvincia: (p: string) => void;
+}) {
   const { dados: r, erro, aCarregar, carregar } = useDados<Resumo>('admin_resumo');
   useEffect(() => {
     if (r) onPendentes(r.verificacoes);
@@ -245,6 +267,7 @@ function AbaResumo({ onPendentes, onAbrir }: { onPendentes: (n: number) => void;
   const blocos: { icone: Icone; valor: number | string; texto: string; aba?: Aba; alerta?: boolean }[] = [
     { icone: 'shield-account', valor: r.verificacoes, texto: 'verificações por analisar', aba: 'verificar', alerta: r.verificacoes > 0 },
     { icone: 'account-group', valor: r.pessoas, texto: `pessoas · ${r.novos_hoje} novas hoje`, aba: 'pessoas' },
+    { icone: 'check-decagram', valor: `${r.verificados}/${r.pessoas}`, texto: 'contas verificadas', aba: 'pessoas' },
     { icone: 'cart', valor: r.compradores, texto: 'clientes' },
     { icone: 'storefront', valor: `${r.lojas_verificadas}/${r.lojas}`, texto: 'lojas verificadas' },
     { icone: 'rickshaw', valor: `${r.motas_verificadas}/${r.motas}`, texto: `motas verificadas · ${r.motas_online} online` },
@@ -269,6 +292,28 @@ function AbaResumo({ onPendentes, onAbrir }: { onPendentes: (n: number) => void;
             <MaterialCommunityIcons name={b.icone} size={22} color={b.alerta ? cores.vermelho : cores.laranja} />
             <Text style={s.blocoValor}>{b.valor}</Text>
             <Text style={s.blocoTexto}>{b.texto}</Text>
+          </Pressable>
+        ))}
+      </View>
+      <View style={s.cartao}>
+        <Text style={s.rotulo}>Por província</Text>
+        {r.provincias.length === 0 && <Text style={s.cinza}>Ainda sem dados.</Text>}
+        {r.provincias.map((p) => (
+          <Pressable
+            key={p.provincia}
+            accessibilityRole="button"
+            onPress={() => onProvincia(p.provincia)}
+            style={({ pressed }) => [s.linhaProvincia, pressed && { opacity: 0.7 }]}
+          >
+            <View style={{ flex: 1 }}>
+              <Text style={s.nome}>{p.provincia}</Text>
+              <Text style={s.cinza}>
+                {p.compradores} cliente(s) · {p.vendedores} loja(s)/mota(s)
+              </Text>
+            </View>
+            <View style={[s.barraProvincia, { width: 8 + 80 * (p.total / Math.max(1, r.pessoas)) }]} />
+            <Text style={[s.nome, { minWidth: 32, textAlign: 'right' }]}>{p.total}</Text>
+            <MaterialCommunityIcons name="chevron-right" size={20} color="#B8AEA5" />
           </Pressable>
         ))}
       </View>
@@ -318,18 +363,19 @@ function CartaoVerificacao({ v, onFeito }: { v: PedidoVerificacao; onFeito: () =
     <View style={s.cartao}>
       <View style={s.linha}>
         <View style={s.avatar}>
-          <MaterialCommunityIcons name={v.papel === 'vendedor' ? 'storefront' : 'rickshaw'} size={22} color={cores.laranja} />
+          <MaterialCommunityIcons name={ICONE_PAPEL[v.papel]} size={22} color={cores.laranja} />
         </View>
         <View style={{ flex: 1 }}>
           <Text style={s.nome}>{v.nome}</Text>
           <Text style={s.cinza}>
-            {v.papel === 'vendedor' ? `Loja${v.loja_nome ? ` · ${v.loja_nome}` : ''}` : 'Motoqueiro'} · {dataHora(v.criado_em)}
+            {v.papel === 'vendedor' ? `Loja${v.loja_nome ? ` · ${v.loja_nome}` : ''}` : NOME_PAPEL[v.papel]} · {dataHora(v.criado_em)}
           </Text>
         </View>
       </View>
       <View style={s.dados}>
         <Dado rotulo="Nome no BI" valor={v.nome_completo} />
         <Dado rotulo="Nº do BI" valor={v.numero_bi} />
+        <Dado rotulo="Onde vive" valor={[v.cidade, v.provincia].filter(Boolean).join(', ') || '—'} />
         <Dado rotulo="Telefone" valor={v.telefone ?? '—'} onPress={v.telefone ? () => Linking.openURL(`tel:${v.telefone}`) : undefined} />
         <Dado rotulo="E-mail" valor={v.email ?? '—'} />
       </View>
@@ -421,10 +467,10 @@ function Dado({ rotulo, valor, onPress }: { rotulo: string; valor: string; onPre
 }
 
 // ---------------------------------------------------------------- Pessoas
-function AbaPessoas() {
+function AbaPessoas({ provincia, onProvincia }: { provincia: string | null; onProvincia: (p: string | null) => void }) {
   const [texto, setTexto] = useState('');
   const [pesquisa, setPesquisa] = useState('');
-  const { dados, erro, aCarregar, carregar } = useDados<Pessoa[]>('admin_pessoas', { p_pesquisa: pesquisa });
+  const { dados, erro, aCarregar, carregar } = useDados<Pessoa[]>('admin_pessoas', { p_pesquisa: pesquisa, p_provincia: provincia });
 
   useEffect(() => {
     const t = setTimeout(() => setPesquisa(texto), 400);
@@ -444,6 +490,27 @@ function AbaPessoas() {
           autoCorrect={false}
         />
       </View>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
+        {['Todas', ...PROVINCIAS, 'Sem província'].map((p) => {
+          const activa = p === 'Todas' ? provincia === null : provincia === p;
+          return (
+            <Pressable
+              key={p}
+              accessibilityRole="radio"
+              accessibilityState={{ selected: activa }}
+              onPress={() => onProvincia(p === 'Todas' ? null : p)}
+              style={[s.chip, activa && s.chipProvincia]}
+            >
+              <Text style={[s.chipTexto, activa && { color: '#FFFFFF', fontWeight: '700' }]}>{p}</Text>
+            </Pressable>
+          );
+        })}
+      </ScrollView>
+      {dados && (
+        <Text style={s.cinza}>
+          {dados.length} pessoa(s){provincia ? ` em ${provincia}` : ''}
+        </Text>
+      )}
       {erro && <Aviso tipo="erro">{erro}</Aviso>}
       {dados && dados.length === 0 && <Vazio texto="Ninguém encontrado." />}
       {dados?.map((p) => <CartaoPessoa key={p.id} p={p} onMudou={carregar} />)}
@@ -454,7 +521,27 @@ function AbaPessoas() {
 function CartaoPessoa({ p, onMudou }: { p: Pessoa; onMudou: () => void }) {
   const [aberto, setAberto] = useState(false);
   const [aGuardar, setAGuardar] = useState<string | null>(null);
-  const verificado = !!(p.loja_verificada || p.mota_verificada);
+  const verificado = p.verificado;
+
+  function verificar(valor: boolean) {
+    const fazer = async () => {
+      setAGuardar('pessoa');
+      const { error } = await supabase.rpc('admin_verificar_pessoa', { p_perfil: p.id, p_valor: valor });
+      setAGuardar(null);
+      if (error) Alert.alert('Erro', error.message);
+      else onMudou();
+    };
+    Alert.alert(
+      valor ? 'Verificar esta conta?' : 'Tirar a verificação?',
+      valor
+        ? `${p.nome} passa a poder comprar e vender, e a loja/mota aparece no mapa.`
+        : `${p.nome} deixa de poder comprar e a loja/mota sai do mapa.`,
+      [
+        { text: 'Cancelar', style: 'cancel' },
+        { text: valor ? 'Verificar' : 'Tirar', style: valor ? 'default' : 'destructive', onPress: fazer },
+      ],
+    );
+  }
 
   async function marcar(alvo: 'loja' | 'mota', campo: 'verificada' | 'oculta', valor: boolean) {
     setAGuardar(`${alvo}-${campo}`);
@@ -464,7 +551,7 @@ function CartaoPessoa({ p, onMudou }: { p: Pessoa; onMudou: () => void }) {
     else onMudou();
   }
 
-  function controlos(alvo: 'loja' | 'mota', verificada: boolean, oculta: boolean, denuncias: number) {
+  function controlos(alvo: 'loja' | 'mota', oculta: boolean, denuncias: number) {
     return (
       <View style={{ gap: 8 }}>
         <Text style={s.rotulo}>
@@ -472,13 +559,6 @@ function CartaoPessoa({ p, onMudou }: { p: Pessoa; onMudou: () => void }) {
           {oculta ? ' · ESCONDIDA' : ''}
         </Text>
         <View style={{ flexDirection: 'row', gap: 8 }}>
-          <Botao
-            titulo={verificada ? 'Tirar selo' : 'Dar selo'}
-            variante={verificada ? 'contorno' : 'verde'}
-            onPress={() => marcar(alvo, 'verificada', !verificada)}
-            carregando={aGuardar === `${alvo}-verificada`}
-            estilo={{ flex: 1 }}
-          />
           <Botao
             titulo={oculta ? 'Mostrar no mapa' : 'Esconder'}
             variante={oculta ? 'verde' : 'perigo'}
@@ -503,7 +583,7 @@ function CartaoPessoa({ p, onMudou }: { p: Pessoa; onMudou: () => void }) {
       <Pressable accessibilityRole="button" accessibilityState={{ expanded: aberto }} onPress={() => setAberto(!aberto)} style={s.linha}>
         <View style={s.avatar}>
           <MaterialCommunityIcons
-            name={p.papel === 'vendedor' ? 'storefront' : p.papel === 'motoqueiro' ? 'rickshaw' : 'account'}
+            name={ICONE_PAPEL[p.papel]}
             size={22}
             color={cores.laranja}
           />
@@ -518,9 +598,11 @@ function CartaoPessoa({ p, onMudou }: { p: Pessoa; onMudou: () => void }) {
           </View>
           <Text style={s.cinza} numberOfLines={1}>
             {NOME_PAPEL[p.papel]}
-            {p.loja_nome ? ` · ${p.loja_nome}` : ''} · desde {data(p.criado_em)}
+            {p.loja_nome ? ` · ${p.loja_nome}` : ''}
+            {p.provincia ? ` · ${p.cidade ? `${p.cidade}, ` : ''}${p.provincia}` : ''} · desde {data(p.criado_em)}
           </Text>
           <View style={s.chips}>
+            {!p.verificado && p.verificacao !== 'pendente' && <Selo texto="Não verificada" cor={cores.cinza} fundo="#F0EAE4" />}
             {p.verificacao === 'pendente' && <Selo texto="Verificação pendente" cor={cores.ambarTexto} fundo={cores.ambarClaro} />}
             {p.bloqueado_ate && <Selo texto={`Bloqueado até ${data(p.bloqueado_ate)}`} cor={cores.vermelho} fundo={cores.vermelhoClaro} />}
             {(p.loja_oculta || p.mota_oculta) && <Selo texto="Escondida" cor={cores.vermelho} fundo={cores.vermelhoClaro} />}
@@ -536,10 +618,16 @@ function CartaoPessoa({ p, onMudou }: { p: Pessoa; onMudou: () => void }) {
           <View style={s.dados}>
             <Dado rotulo="Telefone" valor={p.telefone ?? '—'} onPress={p.telefone ? () => Linking.openURL(`tel:${p.telefone}`) : undefined} />
             <Dado rotulo="E-mail" valor={p.email ?? '—'} />
+            <Dado rotulo="Onde vive" valor={[p.cidade, p.provincia].filter(Boolean).join(', ') || '—'} />
           </View>
-          {p.loja_id && controlos('loja', !!p.loja_verificada, !!p.loja_oculta, p.loja_denuncias)}
-          {p.tem_mota && controlos('mota', !!p.mota_verificada, !!p.mota_oculta, p.mota_denuncias)}
-          {!p.loja_id && !p.tem_mota && <Text style={s.cinza}>Sem loja nem mota.</Text>}
+          <Botao
+            titulo={verificado ? 'Tirar a verificação' : 'Verificar esta conta'}
+            variante={verificado ? 'contorno' : 'verde'}
+            onPress={() => verificar(!verificado)}
+            carregando={aGuardar === 'pessoa'}
+          />
+          {p.loja_id && controlos('loja', !!p.loja_oculta, p.loja_denuncias)}
+          {p.tem_mota && controlos('mota', !!p.mota_oculta, p.mota_denuncias)}
         </View>
       )}
     </View>
@@ -697,6 +785,9 @@ const s = StyleSheet.create({
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 4 },
   chip: { borderWidth: 1, borderColor: '#EDC3A6', borderRadius: 16, paddingHorizontal: 10, paddingVertical: 6 },
   chipActivo: { backgroundColor: cores.vermelho, borderColor: cores.vermelho },
+  chipProvincia: { backgroundColor: cores.laranja, borderColor: cores.laranja },
+  linhaProvincia: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 48, borderTopWidth: 1, borderColor: '#F0EAE4' },
+  barraProvincia: { height: 8, borderRadius: 4, backgroundColor: cores.laranja },
   chipTexto: { fontSize: 13, color: cores.tinta },
   campo: {
     borderWidth: 1,

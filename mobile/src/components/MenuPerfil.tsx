@@ -13,7 +13,7 @@ import type { Advertencias, Loja, Mota, Papel, Verificacao } from '../lib/tipos'
 import { estadoAtualizacao, versaoActual } from '../lib/atualizacoes';
 import { estadoNotificacoes } from '../lib/notificacoes';
 import { Aviso, Botao, Campo, cores } from './ui';
-import { PainelVerificacao, minhaVerificacao, textoEstadoVerificacao } from './Verificacao';
+import { EscolherProvincia, PainelVerificacao, minhaVerificacao, textoEstadoVerificacao } from './Verificacao';
 
 type Icone = keyof typeof MaterialCommunityIcons.glyphMap;
 
@@ -30,7 +30,7 @@ interface Resumo {
   nota?: { media: number; total: number } | null;
   telefone?: string | null;
   advertencias?: Advertencias | null;
-  verificacao?: Verificacao | null; // lojas e motoqueiros
+  verificacao?: Verificacao | null;
   levantadas?: number; // comprador: botijas levantadas
   poupado?: number; // comprador: Kz poupados com o Bónus Tem Gás
   entregas?: number; // comprador: entregas recebidas · motoqueiro: entregas feitas
@@ -42,7 +42,7 @@ async function carregarResumo(id: string, papel: Papel): Promise<Resumo> {
   const [{ data: telefone }, { data: advertencias }, verificacao] = await Promise.all([
     supabase.rpc('telefone_de', { p_id: id }),
     supabase.rpc('minhas_advertencias'),
-    papel === 'comprador' ? Promise.resolve(null) : minhaVerificacao(id),
+    minhaVerificacao(id),
   ]);
   const base: Resumo = {
     telefone: (telefone as string | null) ?? null,
@@ -129,12 +129,15 @@ export function PerfilConteudo({ onFechar }: { onFechar?: () => void }) {
   const { sessao, perfil, mudarPapel, sair, apagarConta, recarregarPerfil } = useSessao();
   const insets = useSafeAreaInsets();
   const [resumo, setResumo] = useState<Resumo | null>(null);
-  const [painel, setPainel] = useState<'dados' | 'papel' | 'verificacao' | null>(null);
+  // Quem ainda não está verificado vê logo o formulário da verificação
+  const [painel, setPainel] = useState<'dados' | 'papel' | 'verificacao' | null>(perfil?.verificado ? null : 'verificacao');
   const [aMudar, setAMudar] = useState<Papel | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [aApagar, setAApagar] = useState(false);
   const [nome, setNome] = useState('');
   const [telefone, setTelefone] = useState('');
+  const [provincia, setProvincia] = useState('');
+  const [cidade, setCidade] = useState('');
   const [aGuardar, setAGuardar] = useState(false);
 
   const id = sessao?.user.id;
@@ -153,6 +156,8 @@ export function PerfilConteudo({ onFechar }: { onFechar?: () => void }) {
   function abrirDados() {
     setNome(perfil?.nome ?? '');
     setTelefone(resumo?.telefone ?? '');
+    setProvincia(perfil?.provincia ?? '');
+    setCidade(perfil?.cidade ?? '');
     setPainel(painel === 'dados' ? null : 'dados');
   }
 
@@ -163,7 +168,12 @@ export function PerfilConteudo({ onFechar }: { onFechar?: () => void }) {
     setErro(null);
     setAGuardar(true);
     // O telefone vai para uma tabela privada (o servidor trata disso)
-    const { error } = await supabase.from('perfis').update({ nome: n, telefone: telefone.trim() }).eq('id', id);
+    const c = cidade.trim();
+    if (c.length === 1) return setErro('Escreve o nome da cidade.');
+    const { error } = await supabase
+      .from('perfis')
+      .update({ nome: n, telefone: telefone.trim(), provincia: provincia || null, cidade: c || null })
+      .eq('id', id);
     setAGuardar(false);
     if (error) return setErro(`Não foi possível guardar: ${error.message}`);
     await recarregarPerfil();
@@ -257,9 +267,14 @@ export function PerfilConteudo({ onFechar }: { onFechar?: () => void }) {
     cartao = {
       tipo: 'Cliente',
       titulo: perfil?.nome ?? '',
-      sub: membroDesde,
-      selo: adv?.comprador_bloqueado_ate ? `Bloqueado até ${dataCurta(adv.comprador_bloqueado_ate)}` : 'Conta em dia',
-      seloMau: !!adv?.comprador_bloqueado_ate,
+      verificada: perfil?.verificado,
+      sub: [membroDesde, perfil?.provincia].filter(Boolean).join(' · '),
+      selo: adv?.comprador_bloqueado_ate
+        ? `Bloqueado até ${dataCurta(adv.comprador_bloqueado_ate)}`
+        : perfil?.verificado
+          ? 'Conta em dia'
+          : 'Por verificar',
+      seloMau: !!adv?.comprador_bloqueado_ate || !perfil?.verificado,
     };
     blocos = [
       { icone: 'fire', valor: `${resumo?.levantadas ?? '–'}`, texto: 'botijas levantadas' },
@@ -349,16 +364,18 @@ export function PerfilConteudo({ onFechar }: { onFechar?: () => void }) {
                       keyboardType="phone-pad"
                       placeholder="9XX XXX XXX"
                     />
+                    <EscolherProvincia valor={provincia} onChange={setProvincia} />
+                    <Campo rotulo="Cidade ou município" value={cidade} onChangeText={setCidade} autoCapitalize="words" maxLength={60} />
                     <Botao titulo="Guardar" onPress={guardarDados} carregando={aGuardar} />
                   </View>
                 )}
 
-                {papel !== 'comprador' && id && (
+                {id && (
                   <>
                     <Item
                       icone="shield-account-outline"
                       texto="Verificação de identidade"
-                      fim={resumo ? textoEstadoVerificacao(resumo.verificacao, cartao.verificada) : '…'}
+                      fim={resumo ? textoEstadoVerificacao(resumo.verificacao, perfil?.verificado || cartao.verificada) : '…'}
                       aberto={painel === 'verificacao'}
                       onPress={() => setPainel(painel === 'verificacao' ? null : 'verificacao')}
                     />
@@ -367,7 +384,7 @@ export function PerfilConteudo({ onFechar }: { onFechar?: () => void }) {
                         <PainelVerificacao
                           id={id}
                           verificacao={resumo.verificacao ?? null}
-                          verificada={cartao.verificada}
+                          verificada={perfil?.verificado || cartao.verificada}
                           onEnviada={(v) => setResumo((r) => (r ? { ...r, verificacao: v } : r))}
                         />
                       </View>
