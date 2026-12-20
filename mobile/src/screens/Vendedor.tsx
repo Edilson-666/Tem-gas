@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { StatusBar } from 'expo-status-bar';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
@@ -11,11 +12,22 @@ import { guardarCache, lerCache } from '../lib/cache';
 import { useAoVoltarRede } from '../lib/rede';
 import { useLocalizacao } from '../lib/localizacao';
 import { formatarPreco, haQuantoTempo } from '../lib/formatar';
-import { useAdvertencias, useFotoLoja, useLocalLoja, usePerfilBasico, useReservas } from '../lib/dados';
-import { gas, reservaActiva, reservaAguarda, temGas, type LocalLoja, type Loja, type Reserva } from '../lib/tipos';
-import { Aviso, Botao, Campo, Contador, Etiqueta, cores } from '../components/ui';
-import { CampoPreco } from '../components/CampoPreco';
-import { AMinhaReputacao } from '../components/Estrelas';
+import { useAdvertencias, useFotoLoja, useLocalLoja, useNotas, usePerfilBasico, useReservas } from '../lib/dados';
+import { COR_GAS, gas, reservaActiva, reservaAguarda, temGas, type LocalLoja, type Loja, type Reserva } from '../lib/tipos';
+import { Aviso, Botao, Campo, cores } from '../components/ui';
+import { AvisoVerificar } from '../components/Verificacao';
+import {
+  BotaoNeblina,
+  CartaoNeblina,
+  estilosNeblina,
+  FaixaSamakaka,
+  FundoNeblina,
+  LinhaGas,
+  neblina,
+  NumeroNeblina,
+  PrecoEditavel,
+  RotuloNeblina,
+} from '../components/TemaNeblina';
 import { Cabecalho, Fundo, TituloCabecalho } from '../components/Tema';
 import { MenuPerfil } from '../components/MenuPerfil';
 import { useMudarSeparador } from '../components/BarraInferior';
@@ -180,70 +192,178 @@ function PainelLoja(props: { loja: Loja; onMudou: (l: Loja) => void }) {
   }
 
   const insets = useSafeAreaInsets();
+  const notas = useNotas();
+  const nota = notas.get(loja.id);
+  const reservas = useReservas('loja_id', loja.id);
+  const inicioHoje = new Date();
+  inicioHoje.setHours(0, 0, 0, 0);
+  const reservasHoje = reservas.filter((r) => new Date(r.criado_em) >= inicioHoje).length;
+  const clientesMes = useClientesMes(loja.id, reservas.filter((r) => r.estado === 'levantada').length);
+
   return (
-    <View style={{ flex: 1, backgroundColor: cores.fundo }}>
-      <Fundo />
-      <Cabecalho>
-        <TituloCabecalho titulo={loja.nome} subtitulo="Painel do vendedor" />
-      </Cabecalho>
-      <ScrollView contentContainerStyle={[s.conteudo, { paddingBottom: insets.bottom + 24 }]}>
+    <View style={{ flex: 1, backgroundColor: neblina.fundo }}>
+      <StatusBar style="light" />
+      <FundoNeblina />
+      <ScrollView contentContainerStyle={[s.conteudoNeblina, { paddingTop: insets.top + 16, paddingBottom: insets.bottom + 24 }]}>
+        <View style={s.topo}>
+          <Image source={require('../../assets/icon.png')} style={s.topoIcone} accessible={false} />
+          <View style={{ flex: 1 }}>
+            <Text style={s.topoNome} accessibilityRole="header" numberOfLines={2}>
+              {loja.nome}
+            </Text>
+            <Text style={estilosNeblina.suave}>Painel do vendedor · {loja.verificada ? '✓ Verificada' : 'Por verificar'}</Text>
+          </View>
+        </View>
+
+        {!loja.verificada && <AvisoVerificar para="loja" />}
 
         <AvisoReservas lojaId={loja.id} />
 
-        <AMinhaReputacao alvoId={loja.id} verificada={loja.verificada} quem="loja" />
-
-        <View style={[s.faixa, { backgroundColor: tem ? cores.verde : cores.vermelho }]}>
-          <Text style={{ color: '#FFFFFF', fontWeight: '600' }}>Os clientes vêem no mapa:</Text>
-          <Text style={{ color: '#FFFFFF', fontSize: 32, fontWeight: '800' }}>{tem ? 'TEM GÁS' : 'ACABOU'}</Text>
-          <Text style={{ color: '#FFFFFF' }}>Actualizado {haQuantoTempo(loja.actualizado_em)}</Text>
+        {/* O que os clientes vêem no mapa */}
+        <View style={[s.estado, { backgroundColor: tem ? 'rgba(21,128,61,0.92)' : 'rgba(185,28,28,0.92)' }]}>
+          <View style={s.estadoCirculo} />
+          <Text style={s.estadoPequeno}>Os clientes vêem no mapa</Text>
+          <Text style={s.estadoGrande}>{tem ? 'TEM GÁS' : 'ACABOU'}</Text>
+          <View style={s.estadoLinha}>
+            <Text style={s.estadoPequeno}>Actualizado {haQuantoTempo(loja.actualizado_em)}</Text>
+            {tem ? (
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => actualizar({ stock_6kg: 0, stock_12kg: 0 })}
+                style={({ pressed }) => [s.pilula, pressed && { opacity: 0.8 }]}
+              >
+                <Text style={s.pilulaTexto}>Mudar para Acabou</Text>
+              </Pressable>
+            ) : (
+              <Text style={[s.estadoPequeno, { fontWeight: '700' }]}>Junta botijas em baixo</Text>
+            )}
+          </View>
         </View>
 
-        <Text style={s.rotulo}>Botijas em stock</Text>
-        <Contador rotulo="Gás laranja" valor={loja.stock_12kg} onChange={(n) => actualizar({ stock_12kg: n })} />
-        <Contador rotulo="Gás azul" valor={loja.stock_6kg} onChange={(n) => actualizar({ stock_6kg: n })} />
-        <Botao titulo="Acabou tudo" variante="perigo" onPress={() => actualizar({ stock_6kg: 0, stock_12kg: 0 })} />
-
-        <View style={[s.linha, { gap: 10, alignItems: 'flex-start' }]}>
-          <View style={{ flex: 1 }}>
-            <CampoPreco rotulo="Preço gás laranja (Kz)" valor={loja.preco_12kg} onGuardar={(v) => actualizar({ preco_12kg: v })} />
-          </View>
-          <View style={{ flex: 1 }}>
-            <CampoPreco rotulo="Preço gás azul (Kz)" valor={loja.preco_6kg} onGuardar={(v) => actualizar({ preco_6kg: v })} />
-          </View>
-        </View>
-
-        <View style={[s.cartao, { padding: 14, gap: 8 }]}>
-          <Text style={{ fontSize: 16, fontWeight: '700', color: cores.tinta }}>🎁 Bónus Tem Gás</Text>
-          <Text style={s.cinza}>
-            Um desconto por botija para quem reserva na app com "Vou buscar". Aparece no mapa e atrai mais clientes. Deixa
-            vazio para não dar bónus.
-          </Text>
-          <CampoPreco
-            rotulo="Desconto por botija (Kz)"
-            valor={loja.desconto_kz ? loja.desconto_kz : null}
-            onGuardar={(v) => actualizar({ desconto_kz: Math.min(Math.max(v ?? 0, 0), 5000) })}
+        <View style={{ flexDirection: 'row', gap: 10 }}>
+          <NumeroNeblina
+            valor={nota && nota.total > 0 ? `${nota.media.toFixed(1).replace('.', ',')} ★` : '–'}
+            texto={nota && nota.total > 0 ? `${nota.total} avaliações` : 'sem avaliações'}
           />
+          <NumeroNeblina valor={clientesMes == null ? '–' : String(clientesMes)} texto="clientes/mês" />
+          <NumeroNeblina valor={String(reservasHoje)} texto="reservas hoje" />
         </View>
 
-        <Text style={s.rotulo}>Como os clientes te vêem</Text>
-        <Text style={s.cinza}>
-          No mapa, os clientes vêem só a zona aproximada da loja, o preço e o bónus. O local exacto, a referência e a foto
-          aparecem quando tocam em "Vou buscar". Assim sabes que vêm pelo Tem Gás.
+        <RotuloNeblina>Stock e preços</RotuloNeblina>
+        <CartaoNeblina estilo={{ paddingVertical: 6 }}>
+          <LinhaGas
+            primeira
+            nome="Gás laranja"
+            cor={COR_GAS['12kg']}
+            stock={loja.stock_12kg}
+            preco={loja.preco_12kg}
+            onStock={(n) => actualizar({ stock_12kg: n })}
+            onPreco={(v) => actualizar({ preco_12kg: v })}
+          />
+          <LinhaGas
+            nome="Gás azul"
+            cor={COR_GAS['6kg']}
+            stock={loja.stock_6kg}
+            preco={loja.preco_6kg}
+            onStock={(n) => actualizar({ stock_6kg: n })}
+            onPreco={(v) => actualizar({ preco_6kg: v })}
+          />
+        </CartaoNeblina>
+        <BotaoNeblina titulo="Acabou tudo" variante="perigo" onPress={() => actualizar({ stock_6kg: 0, stock_12kg: 0 })} />
+
+        {/* Bónus Tem Gás */}
+        <View style={s.bonus}>
+          <View style={s.bonusLinha}>
+            <MaterialCommunityIcons name="gift" size={30} color="#FFFFFF" />
+            <View style={{ flex: 1 }}>
+              <Text style={s.bonusTitulo}>Bónus Tem Gás</Text>
+              <Text style={s.bonusTexto}>Desconto por botija para quem reserva com "Vou buscar". Atrai mais clientes.</Text>
+            </View>
+            <PrecoEditavel
+              nome="Desconto por botija"
+              valor={loja.desconto_kz ? loja.desconto_kz : null}
+              prefixo="−"
+              vazio="Sem bónus"
+              estiloTexto={s.bonusValor}
+              onGuardar={(v) => actualizar({ desconto_kz: Math.min(Math.max(v ?? 0, 0), 5000) })}
+            />
+          </View>
+          <FaixaSamakaka estilo={{ position: 'absolute', left: 0, right: 0, bottom: 0 }} />
+        </View>
+
+        <RotuloNeblina>Como os clientes te vêem</RotuloNeblina>
+        <Text style={estilosNeblina.suave}>
+          No mapa vêem só a zona aproximada, o preço e o bónus. O local exacto, a referência e a foto aparecem quando tocam em
+          "Vou buscar". Assim sabes que vêm pelo Tem Gás.
         </Text>
         {!local && <Aviso tipo="erro">A loja ainda não tem local. Toca em "A loja está aqui" dentro da loja.</Aviso>}
-        <View style={s.cartao}>
-          <SeleccionarFoto dono={loja.dono_id} foto={local?.foto_url ?? null} onFoto={(url) => actualizarLocal({ foto_url: url })} />
-          <View style={[s.linha, { padding: 4 }]}>
+        <CartaoNeblina estilo={{ padding: 0, overflow: 'hidden' }}>
+          <FotoLojaNeblina dono={loja.dono_id} foto={local?.foto_url ?? null} onFoto={(url) => actualizarLocal({ foto_url: url })} />
+          <View style={[s.linha, { padding: 14, gap: 10 }]}>
             <View style={{ flex: 1 }}>
-              <Text style={{ fontSize: 15, fontWeight: '600', color: cores.tinta }}>{loja.nome}</Text>
-              {local?.referencia && <Text style={s.cinza}>{local.referencia}</Text>}
+              <Text style={{ fontSize: 16, fontWeight: '700', color: neblina.texto }}>{loja.nome}</Text>
+              {local?.referencia && <Text style={estilosNeblina.suave}>{local.referencia}</Text>}
             </View>
-            <Etiqueta temGas={tem} />
+            <View style={[s.chip, { backgroundColor: tem ? 'rgba(34,197,94,0.2)' : 'rgba(239,68,68,0.2)' }]}>
+              <Text style={{ fontSize: 12, fontWeight: '700', color: tem ? neblina.verdeClaro : neblina.vermelhoClaro }}>
+                {tem ? 'Tem gás' : 'Acabou'}
+              </Text>
+            </View>
           </View>
-        </View>
+        </CartaoNeblina>
 
-        <Botao titulo="A loja está aqui (actualizar local)" variante="contorno" onPress={mudarLocal} desactivado={!posicao} />
+        <BotaoNeblina titulo="A loja está aqui (actualizar local)" variante="contorno" onPress={mudarLocal} desactivado={!posicao} />
       </ScrollView>
+    </View>
+  );
+}
+
+/** Clientes que levantaram botija pelo Tem Gás este mês. `chave` força nova contagem. */
+function useClientesMes(lojaId: string, chave: number) {
+  const [n, setN] = useState<number | null>(null);
+  useEffect(() => {
+    const inicioMes = new Date();
+    inicioMes.setDate(1);
+    inicioMes.setHours(0, 0, 0, 0);
+    let cancelado = false;
+    supabase
+      .from('reservas')
+      .select('id', { count: 'exact', head: true })
+      .eq('loja_id', lojaId)
+      .eq('estado', 'levantada')
+      .gte('levantada_em', inicioMes.toISOString())
+      .then(({ count, error }) => !cancelado && !error && setN(count ?? 0));
+    return () => {
+      cancelado = true;
+    };
+  }, [lojaId, chave]);
+  return n;
+}
+
+/** Foto da frente da loja no tema escuro, com o botão para tirar outra. */
+function FotoLojaNeblina(props: { dono: string; foto: string | null; onFoto: (url: string) => void }) {
+  const [aEnviar, setAEnviar] = useState(false);
+  const fotoUrl = useFotoLoja(props.foto);
+  async function tirar() {
+    setAEnviar(true);
+    const url = await escolherEEnviarFoto(props.dono, 'camera');
+    setAEnviar(false);
+    if (url) props.onFoto(url);
+  }
+  return (
+    <View>
+      {props.foto ? (
+        <Image source={fotoUrl ? { uri: fotoUrl } : undefined} style={s.fotoNeblina} contentFit="cover" accessibilityLabel="Foto da frente da loja" />
+      ) : (
+        <View style={[s.fotoNeblina, { alignItems: 'center', justifyContent: 'center', gap: 6 }]}>
+          <MaterialCommunityIcons name="camera" size={32} color={neblina.suave} />
+          <Text style={estilosNeblina.suave}>Ainda sem foto</Text>
+        </View>
+      )}
+      <View style={{ paddingHorizontal: 14, paddingTop: 12, gap: 10 }}>
+        <Text style={estilosNeblina.suave}>A foto é tirada na hora, com a câmara, para os clientes saberem que a loja é verdadeira.</Text>
+        <BotaoNeblina titulo={props.foto ? 'Tirar outra foto' : 'Tirar foto da loja'} variante="contorno" carregando={aEnviar} onPress={tirar} />
+      </View>
     </View>
   );
 }
@@ -415,14 +535,14 @@ function AvisoReservas({ lojaId }: { lojaId: string }) {
         ? `🚶 ${aCaminho} cliente(s) a caminho. Confirma o código quando chegarem.`
         : 'Pedidos "Vou buscar", códigos e histórico estão em Reservas.';
   return (
-    <View style={[s.cartao, { padding: 14, gap: 10 }, porConfirmar > 0 && { borderColor: cores.laranja, borderWidth: 2 }]}>
-      <Text style={{ fontSize: 15, fontWeight: porConfirmar > 0 ? '700' : '500', color: cores.tinta }}>{texto}</Text>
-      <Botao
+    <CartaoNeblina estilo={[{ gap: 10 }, porConfirmar > 0 && { borderColor: neblina.laranjaClaro, borderWidth: 2 }]}>
+      <Text style={[estilosNeblina.texto, { fontWeight: porConfirmar > 0 ? '700' : '500' }]}>{texto}</Text>
+      <BotaoNeblina
         titulo={porConfirmar > 0 ? 'Responder agora' : 'Abrir Reservas'}
-        variante={porConfirmar > 0 ? 'principal' : 'contorno'}
+        variante={porConfirmar > 0 ? 'laranja' : 'contorno'}
         onPress={() => mudarSeparador('reservas')}
       />
-    </View>
+    </CartaoNeblina>
   );
 }
 
@@ -518,4 +638,22 @@ const s = StyleSheet.create({
   faixa: { borderRadius: 16, padding: 16, gap: 4 },
   cartao: { backgroundColor: '#FFFFFF', borderRadius: 14, borderWidth: 1, borderColor: cores.linha, padding: 10, gap: 10 },
   foto: { width: '100%', height: 170, borderRadius: 12, backgroundColor: cores.linha },
+  conteudoNeblina: { paddingHorizontal: 16, gap: 12 },
+  topo: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 4 },
+  topoIcone: { width: 48, height: 48, borderRadius: 14 },
+  topoNome: { fontSize: 22, fontWeight: '800', color: '#FFFFFF' },
+  estado: { borderRadius: 24, padding: 18, gap: 2, overflow: 'hidden' },
+  estadoCirculo: { position: 'absolute', right: -50, top: -50, width: 180, height: 180, borderRadius: 90, backgroundColor: 'rgba(255,255,255,0.13)' },
+  estadoPequeno: { fontSize: 14, color: 'rgba(255,255,255,0.92)' },
+  estadoGrande: { fontSize: 34, fontWeight: '800', color: '#FFFFFF', letterSpacing: 1 },
+  estadoLinha: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginTop: 8, flexWrap: 'wrap' },
+  pilula: { backgroundColor: 'rgba(255,255,255,0.2)', borderRadius: 999, paddingHorizontal: 14, paddingVertical: 9, minHeight: 40, justifyContent: 'center' },
+  pilulaTexto: { fontSize: 13, fontWeight: '700', color: '#FFFFFF' },
+  bonus: { backgroundColor: 'rgba(234,88,12,0.94)', borderRadius: 20, padding: 16, paddingBottom: 22, overflow: 'hidden' },
+  bonusLinha: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  bonusTitulo: { fontSize: 16, fontWeight: '700', color: '#FFFFFF' },
+  bonusTexto: { fontSize: 13, lineHeight: 18, color: '#FFE7D6' },
+  bonusValor: { fontSize: 20, fontWeight: '800', color: '#FFFFFF' },
+  chip: { borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
+  fotoNeblina: { width: '100%', height: 170, backgroundColor: 'rgba(255,255,255,0.06)' },
 });
