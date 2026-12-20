@@ -14,6 +14,9 @@ const ESCURO = '#16202A';
 const PAGINAS = 'https://edilson-666.github.io/Tem-gas';
 const CHAVE_ULTIMO = 'temgas.ultimoMetodo';
 type Metodo = 'google' | 'telefone';
+// Login por SMS escondido até haver uma empresa de SMS (ex.: Twilio) ligada ao Supabase.
+// Para voltar a mostrar o botão: mudar para true.
+const SMS_LIGADO = false;
 
 /** Ecrã de entrada: ilustração do Tem Gás, marca e formas de entrar (Google ou telefone). */
 export default function Entrar() {
@@ -124,14 +127,16 @@ export default function Entrar() {
                   claro
                   carregando={aEntrarGoogle}
                   onPress={google}
-                  ultimo={ultimo === 'google'}
+                  ultimo={SMS_LIGADO && ultimo === 'google'}
                 />
-                <BotaoEntrada
-                  icone="phone"
-                  titulo="Continuar com telefone"
-                  onPress={() => setModo('telefone')}
-                  ultimo={ultimo === 'telefone'}
-                />
+                {SMS_LIGADO && (
+                  <BotaoEntrada
+                    icone="phone"
+                    titulo="Continuar com telefone"
+                    onPress={() => setModo('telefone')}
+                    ultimo={ultimo === 'telefone'}
+                  />
+                )}
               </View>
             ) : (
               <View style={s.cartao}>
