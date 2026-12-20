@@ -8,7 +8,7 @@ import { useSessao } from '../lib/sessao';
 import { formatarPreco } from '../lib/formatar';
 import { gas, type Loja, type Papel, type Pedido, type Reserva } from '../lib/tipos';
 import { cores } from '../components/ui';
-import { FundoNeblina, neblina, RotuloNeblina, TopoNeblina } from '../components/TemaNeblina';
+import { FundoNeblina, neblina, RotuloNeblina, TopoNeblina, FaixaEstado } from '../components/TemaNeblina';
 import { ClientesTemGas } from './Vendedor';
 
 type Icone = keyof typeof MaterialCommunityIcons.glyphMap;
@@ -211,6 +211,7 @@ export default function Reservas({ visivel }: { visivel: boolean }) {
           />
         )}
       </ScrollView>
+      <FaixaEstado />
     </View>
   );
 }

@@ -25,6 +25,7 @@ import {
   neblina,
   NumeroNeblina,
   RotuloNeblina,
+  FaixaEstado,
 } from '../components/TemaNeblina';
 
 export default function Motoqueiro() {
@@ -335,6 +336,7 @@ export default function Motoqueiro() {
           </>
         )}
       </ScrollView>
+      <FaixaEstado />
     </View>
   );
 }

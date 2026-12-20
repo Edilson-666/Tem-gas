@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Image } from 'expo-image';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 /**
  * Tema escuro "Neblina": fundo com névoa de cor por cima de um padrão kente,
@@ -32,6 +33,17 @@ export function FundoNeblina() {
       contentFit="cover"
       contentPosition="top"
       accessible={false}
+    />
+  );
+}
+
+/** Faixa escura atrás da barra de estado: o conteúdo que rola não se mistura com a hora. Pôr no fim do ecrã. */
+export function FaixaEstado() {
+  const insets = useSafeAreaInsets();
+  return (
+    <View
+      pointerEvents="none"
+      style={{ position: 'absolute', top: 0, left: 0, right: 0, height: insets.top, backgroundColor: 'rgba(15,18,24,0.92)' }}
     />
   );
 }

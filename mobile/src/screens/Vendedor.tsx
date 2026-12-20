@@ -27,6 +27,7 @@ import {
   NumeroNeblina,
   PrecoEditavel,
   RotuloNeblina,
+  FaixaEstado,
 } from '../components/TemaNeblina';
 import { Cabecalho, Fundo, TituloCabecalho } from '../components/Tema';
 import { MenuPerfil } from '../components/MenuPerfil';
@@ -314,6 +315,7 @@ function PainelLoja(props: { loja: Loja; onMudou: (l: Loja) => void }) {
 
         <BotaoNeblina titulo="A loja está aqui (actualizar local)" variante="contorno" onPress={mudarLocal} desactivado={!posicao} />
       </ScrollView>
+      <FaixaEstado />
     </View>
   );
 }
