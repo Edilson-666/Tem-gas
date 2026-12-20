@@ -7,6 +7,7 @@ export interface Perfil {
   nome: string;
   telefone: string | null;
   papel: Papel;
+  criado_em?: string;
 }
 
 export interface Loja {
