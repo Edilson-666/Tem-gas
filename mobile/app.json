@@ -33,8 +33,8 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Para escolheres a foto da frente da tua loja.",
-          "cameraPermission": "Para tirares a foto da frente da tua loja."
+          "photosPermission": "Para escolheres a foto da tua loja ou as fotos do teu BI para a verificação da conta.",
+          "cameraPermission": "Para tirares a foto da tua loja, as fotos do teu BI e a foto do teu rosto para a verificação da conta."
         }
       ],
       "@maplibre/maplibre-react-native",
